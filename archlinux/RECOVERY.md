@@ -23,13 +23,32 @@ Snapshots live on the same disk, so keep backups elsewhere.
 
 ## Limine does not start
 
-Pick "UEFI OS" in the firmware boot menu. If that fails, boot an Arch ISO and run:
+A BIOS update wipes all firmware boot entries, including Limine's. It also resets BIOS
+settings and clears the Secure Boot keys. The firmware should then boot the Limine
+fallback copy (`\EFI\BOOT\BOOTX64.EFI` on the ESP), shown as "UEFI OS" in the firmware
+boot menu (F12). Once Linux is up, `limine-entry.timer` adds the entry back, usually one
+to two minutes after boot (check with `efibootmgr` or `journalctl -u limine-entry`). It
+only touches firmware boot entries, never files on the ESP. To do it by hand:
 
 ```sh
+sudo limine-entry
+efibootmgr
+```
+
+If "UEFI OS" fails too, boot an Arch ISO in UEFI mode, check the disk names with `lsblk`
+and run:
+
+```sh
+ls /sys/firmware/efi/efivars >/dev/null   # fails if the ISO did not boot in UEFI mode
 mount -o subvol=@ /dev/nvme0n1p2 /mnt
 mount /dev/nvme0n1p1 /mnt/boot
-arch-chroot /mnt limine-update
+arch-chroot /mnt sh -c 'limine-install --no-efi-register && limine-entry'
+efibootmgr
 ```
+
+`limine-install --no-efi-register` redeploys the Limine files. `limine-entry` then adds
+the firmware boot entry if it is missing and makes sure it is active and first.
+`limine-update` never adds the entry.
 
 ## Failed installation
 

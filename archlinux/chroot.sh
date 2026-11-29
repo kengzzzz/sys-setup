@@ -75,6 +75,9 @@ install_bootloader() {
     # Kernels go under /boot/<machine-id>, so the ID must exist before the hook runs.
     [[ -s /etc/machine-id ]] || systemd-machine-id-setup
     render_limine_defaults "$ROOT_PARTUUID" >/etc/default/limine
+    # Every kernel has its NVIDIA modules now. The systemd hook copies MODULES into the
+    # initrd's modules-load list as written, and modules-load can't load "nvidia?".
+    sed -i '/^MODULES=/s/?//g' /etc/mkinitcpio.conf
     local packages=(limine limine-mkinitcpio-hook)
     [[ $ROOT_FS != btrfs ]] || packages+=(limine-snapper-sync inotify-tools)
     retry pacman -S --noconfirm --needed "${packages[@]}"
