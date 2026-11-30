@@ -6,7 +6,8 @@ OPTIONAL_SETTINGS=(EXTRA_LOCALES TAILSCALE_UP_ARGS)
 
 setting_label() {
     case $1 in
-        TARGET_DISK) echo "Disk to ERASE" ;;
+        TARGET_DISK) [[ ${DISK_MODE:-} == keep ]] && echo "Disk" || echo "Disk to ERASE" ;;
+        DISK_MODE) echo "Existing data" ;;
         INSTALL_USER) echo "User" ;;
         HOSTNAME) echo "Hostname" ;;
         TIMEZONE) echo "Timezone" ;;
@@ -39,6 +40,8 @@ setting_display() {
     local name=$1
     if is_boolean_setting "$name"; then
         on_off "${!name}"
+    elif [[ $name == DISK_MODE ]]; then
+        disk_mode_text
     elif [[ $name == TARGET_DISK && -n $TARGET_DISK && -b $TARGET_DISK ]]; then
         describe_disk "$(readlink -f -- "$TARGET_DISK")"
     else
@@ -106,6 +109,15 @@ edit_setting() {
             choose_target_disk
             return 0
             ;;
+        DISK_MODE)
+            if [[ -n ${KEPT_DATA:-} ]]; then
+                choose_disk_mode
+            else
+                DISK_MODE=erase
+                warn "this disk has no @home or @data to keep"
+            fi
+            return 0
+            ;;
         ROOT_FS)
             [[ $ROOT_FS == btrfs ]] && ROOT_FS=xfs || ROOT_FS=btrfs
             return 0
@@ -159,6 +171,29 @@ resolve_plan_problems() {
     fi
 }
 
+erase_needs_typing() {
+    [[ $DISK_MODE != keep ]] && disk_holds_data
+}
+
+install_prompt() {
+    local device=$1
+    if [[ $DISK_MODE == keep ]]; then
+        printf 'Type y to replace the system on %s and keep @home, @data and @vm:' "$device"
+    elif erase_needs_typing; then
+        printf 'Type ERASE to erase %s with all its data and install:' "$device"
+    else
+        printf 'Type y to ERASE %s and install:' "$device"
+    fi
+}
+
+install_confirmed() {
+    if erase_needs_typing; then
+        [[ $1 == ERASE ]]
+    else
+        [[ ${1,,} == y || ${1,,} == yes ]]
+    fi
+}
+
 print_list() {
     local title=$1 line
     printf '\n%s\n' "$title"
@@ -178,9 +213,17 @@ plan_screen() {
         device='(no disk chosen)'
         [[ -z $TARGET_DISK ]] || device=$(readlink -f -- "$TARGET_DISK")
         printf '\nType a number to change it, k for YubiKeys, d to clone dotfiles again, q to quit.\n'
-        ask answer "Type y to ERASE ${device} and install:"
+        ask answer "$(install_prompt "$device")"
         case ${answer,,} in
-            y | yes)
+            y | yes | erase)
+                if ! install_confirmed "$answer"; then
+                    if erase_needs_typing; then
+                        warn "this disk holds data; type ERASE in capitals to erase it"
+                    else
+                        warn "type y to install"
+                    fi
+                    continue
+                fi
                 resolve_plan_problems
                 problems=$(plan_problems)
                 if [[ -z $problems ]]; then

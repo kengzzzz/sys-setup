@@ -3,6 +3,7 @@
 # Plan screen order; also saved for re-runs.
 SETTINGS_VARS=(
     TARGET_DISK
+    DISK_MODE
     INSTALL_USER
     HOSTNAME
     TIMEZONE
@@ -37,6 +38,8 @@ BOOLEAN_SETTINGS=(
 set_default_config() {
     # No default disk: NVMe numbering can change between boots.
     TARGET_DISK=${TARGET_DISK:-}
+    # Asked after looking at the disk when empty.
+    DISK_MODE=${DISK_MODE:-}
     INSTALL_USER=${INSTALL_USER:-keng}
     HOSTNAME=${HOSTNAME:-arch-pc}
     TIMEZONE=${TIMEZONE:-Asia/Bangkok}
@@ -129,6 +132,13 @@ setting_error() {
     local name=$1 value=${!1-} locale
     case $name in
         TARGET_DISK) target_disk_error ;;
+        DISK_MODE)
+            case $value in
+                erase) ;;
+                keep) [[ -n ${KEPT_DATA:-} ]] || echo "the disk has no @home or @data to keep" ;;
+                *) echo "must be keep or erase" ;;
+            esac
+            ;;
         INSTALL_USER)
             [[ $value =~ ^[a-z_][a-z0-9_-]{0,31}$ && $value != root ]] \
                 || echo "use lowercase letters, digits, - or _; not root"
@@ -153,6 +163,7 @@ setting_error() {
             ;;
         ROOT_FS)
             [[ $value == btrfs || $value == xfs ]] || echo "must be btrfs or xfs"
+            [[ $value == btrfs || ${DISK_MODE:-} != keep ]] || echo "must be btrfs to keep the data"
             ;;
         EFI_SIZE)
             [[ $value =~ ^[1-9][0-9]*[KkMmGgTt]$ ]] || echo "include a unit, for example 5G"
@@ -195,6 +206,14 @@ setting_warning() {
     local interface
     local -a interfaces=()
     case $1 in
+        DISK_MODE)
+            [[ -z ${KEPT_DATA_ERROR:-} ]] || echo "$KEPT_DATA_ERROR"
+            if [[ $DISK_MODE == erase && -n ${KEPT_DATA:-} ]]; then
+                echo "this erases $KEPT_DATA"
+            elif [[ $DISK_MODE == keep && ${OLD_SYSTEM_SET_ASIDE:-0} == 1 ]]; then
+                echo "deletes the older system that an earlier reinstall set aside as *$OLD_SYSTEM_SUFFIX"
+            fi
+            ;;
         NETWORK_INTERFACE)
             [[ ! -e /sys/class/net/$NETWORK_INTERFACE ]] || return 0
             for interface in /sys/class/net/*; do
@@ -231,7 +250,12 @@ validate_config() {
 show_install_plan() {
     section "Plan"
     printf 'Disk:              %s (%s)\n' "$TARGET_DISK" "$(readlink -f -- "$TARGET_DISK")"
-    printf 'EFI size:          %s\n' "$EFI_SIZE"
+    printf 'Existing data:     %s\n' "$(disk_mode_text)"
+    if [[ $DISK_MODE == keep ]]; then
+        printf 'EFI partition:     kept and reformatted\n'
+    else
+        printf 'EFI size:          %s\n' "$EFI_SIZE"
+    fi
     printf 'Root filesystem:   %s\n' "$ROOT_FS"
     printf 'User:              %s\n' "$INSTALL_USER"
     printf 'Hostname:          %s\n' "$HOSTNAME"
@@ -241,9 +265,20 @@ show_install_plan() {
     printf 'Network:           %s %s gw %s dns %s\n' "$NETWORK_INTERFACE" "$NETWORK_ADDRESS" "$NETWORK_GATEWAY" "$NETWORK_DNS"
     printf 'YubiKey auth:      %s\n' "$(on_off "$YUBIKEY_SYSTEM_AUTH")"
     printf 'Dotfiles:          %s\n' "$([[ $ENABLE_DOTFILES == 1 ]] && printf '%s (%s)' "$DOTFILES_REPO" "$DOTFILES_BRANCH" || printf 'off')"
+    if [[ $DISK_MODE == keep && $ENABLE_DOTFILES == 1 ]]; then
+        printf '                   a kept %s checkout is used as it is\n' "$DOTFILES_DIR"
+    fi
     printf 'Repo workloads:    %s\n' "$(on_off "$ENABLE_WORKLOAD_PACKAGES")"
     printf 'Restore LACT:      %s\n' "$(on_off "$RESTORE_LACT_CONFIG")"
     printf 'Tailscale login:   %s\n' "$([[ $TAILSCALE_FIRST_LOGIN == 1 ]] && printf 'tailscale up %s' "$TAILSCALE_UP_ARGS" || printf 'off')"
+}
+
+disk_mode_text() {
+    case ${DISK_MODE:-} in
+        keep) printf 'keep @home, @data and @vm, replace the system' ;;
+        erase) printf 'erase the whole disk' ;;
+        *) printf '(not chosen)' ;;
+    esac
 }
 
 on_off() {

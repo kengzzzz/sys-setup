@@ -22,6 +22,8 @@ source "$SCRIPT_DIR/lib/boot.sh"
 source "$SCRIPT_DIR/lib/services.sh"
 # shellcheck source=lib/snapshots.sh
 source "$SCRIPT_DIR/lib/snapshots.sh"
+# shellcheck source=lib/data.sh
+source "$SCRIPT_DIR/lib/data.sh"
 # shellcheck source=/dev/null
 source "$INSTALL_STATE/install.env"
 
@@ -121,6 +123,7 @@ main() {
     run_step yubikey-auth configure_yubikey_system_auth
     run_step tailscale-login configure_tailscale_first_login
     run_step snapshots configure_btrfs_snapshots
+    run_step data-layout prepare_data_layout
 }
 
 main "$@"

@@ -25,6 +25,12 @@ source "$ROOT_DIR/lib/config.sh"
 source "$ROOT_DIR/lib/steps.sh"
 # shellcheck source=../lib/enroll.sh
 source "$ROOT_DIR/lib/enroll.sh"
+# shellcheck source=../lib/data.sh
+source "$ROOT_DIR/lib/data.sh"
+# shellcheck source=../lib/snapshots.sh
+source "$ROOT_DIR/lib/snapshots.sh"
+# shellcheck source=../lib/ui.sh
+source "$ROOT_DIR/lib/ui.sh"
 
 assert_eq() {
     local expected=$1
@@ -91,7 +97,7 @@ ROOT_SUBVOLUME_PATH="/@"
 ROOT_SNAPSHOTS_PATH="/@snapshots"
 EXCLUDE_SNAPSHOT_TYPES="post"'
 assert_eq "$expected_limine" "$(PRIMARY_KERNEL=linux-eevdf-lto-prop render_limine_defaults abc-123)" "Limine defaults rendering"
-assert_eq $'btrfs-progs\nsnapper\nsnap-pac\nrsync' "$(filesystem_packages)" "Btrfs recovery packages"
+assert_eq $'btrfs-progs\nsnapper\nsnap-pac\nrsync\ne2fsprogs' "$(filesystem_packages)" "Btrfs recovery packages"
 ROOT_FS=xfs
 assert_eq xfsprogs "$(filesystem_packages)" "XFS filesystem package"
 ROOT_FS=btrfs
@@ -278,7 +284,7 @@ for package in docs applications swayidle swaylock xsettingsd etc usr utils gpu-
         exit 1
     fi
 done
-for package in hypr zshrc broadcast-linux claude hypr-kblayoutd qalculate zed mpv opencode tenant-host btop deskshell environment; do
+for package in hypr zshrc broadcast-linux cargo claude hypr-kblayoutd qalculate zed mpv opencode tenant-host btop deskshell environment; do
     if ! printf '%s\n' "${ARCH_STOW_PACKAGES[@]}" | grep -qx "$package"; then
         printf 'FAIL: %s should be in the Arch Stow allowlist\n' "$package" >&2
         exit 1
@@ -831,5 +837,413 @@ freerdp 2:3.33.1-1'
     printf 'FAIL: patched package downloads\n' >&2
     exit 1
 }
+
+# Unlike the blocks above, these subshells are not tested with ||, which would turn
+# off errexit inside them, so every check line counts.
+refute() {
+    if "$@"; then
+        printf 'FAIL: expected to fail: %s\n' "$*" >&2
+        exit 1
+    fi
+}
+
+cat >"$tmpdir/fstab" <<'EOF'
+# /dev/nvme0n1p2
+UUID=bd8b36e4-40bc-4977-a3ea-de43d5ba6648	/         	btrfs     	rw,noatime,compress=zstd:3,ssd,discard=async,space_cache=v2,subvol=/@	0 0
+
+# /dev/nvme0n1p1
+UUID=BB60-8202      	/boot     	vfat      	rw,noatime,fmask=0077,dmask=0077	0 2
+EOF
+expected_data_fstab='
+# User data
+UUID=bd8b36e4-40bc-4977-a3ea-de43d5ba6648 /home/keng/Data btrfs rw,noatime,compress=zstd:3,ssd,discard=async,space_cache=v2,subvol=/@data,nofail,x-systemd.before=local-fs.target 0 0
+UUID=bd8b36e4-40bc-4977-a3ea-de43d5ba6648 /home/keng/Data/VMs btrfs rw,noatime,compress=zstd:3,ssd,discard=async,space_cache=v2,subvol=/@vm,nofail,x-systemd.before=local-fs.target 0 0
+/home/keng/Data/Documents /home/keng/Documents none bind,nofail,x-systemd.requires-mounts-for=/home/keng/Data,x-systemd.before=local-fs.target 0 0
+/home/keng/Data/Downloads /home/keng/Downloads none bind,nofail,x-systemd.requires-mounts-for=/home/keng/Data,x-systemd.before=local-fs.target 0 0
+/home/keng/Data/Music /home/keng/Music none bind,nofail,x-systemd.requires-mounts-for=/home/keng/Data,x-systemd.before=local-fs.target 0 0
+/home/keng/Data/Pictures /home/keng/Pictures none bind,nofail,x-systemd.requires-mounts-for=/home/keng/Data,x-systemd.before=local-fs.target 0 0
+/home/keng/Data/Videos /home/keng/Videos none bind,nofail,x-systemd.requires-mounts-for=/home/keng/Data,x-systemd.before=local-fs.target 0 0'
+assert_eq "$expected_data_fstab" "$(render_data_fstab "$tmpdir/fstab" keng)" "data fstab lines"
+printf 'UUID=abc / xfs rw 0 0\n' >"$tmpdir/fstab-xfs"
+if (render_data_fstab "$tmpdir/fstab-xfs" keng) >/dev/null 2>&1; then
+    printf 'FAIL: data fstab lines need a Btrfs root line\n' >&2
+    exit 1
+fi
+
+(
+    set -E
+    trap 'printf "FAIL: kept data detection, line %s\n" "$LINENO" >&2' ERR
+    TARGET_DISK=/dev/nvme9n1
+    root_fstype=btrfs
+    efi_type=$ESP_PARTTYPE
+    mount_fails=0
+    lsblk() {
+        case "$2 $3" in
+            "PARTTYPE /dev/nvme9n1p1") printf '%s\n' "$efi_type" ;;
+            "FSTYPE /dev/nvme9n1p1") printf 'vfat\n' ;;
+            "FSTYPE /dev/nvme9n1p2") printf '%s\n' "$root_fstype" ;;
+            *) return 32 ;;
+        esac
+    }
+    mount() {
+        printf '%s\n' "$*" >>"$tmpdir/scan-mounts"
+        ((mount_fails == 0)) || return 32
+        cp -a "$tmpdir/scan-disk/." "${*: -1}"
+    }
+    umount() { find "$1" -mindepth 1 -delete; }
+    is_btrfs_subvolume() { [[ -d $1 && ! -e $1/.plain ]]; }
+    export TMPDIR="$tmpdir/scan-tmp"
+    mkdir -p "$TMPDIR" "$tmpdir/scan-disk/@home" "$tmpdir/scan-disk/@data" "$tmpdir/scan-disk/@vm" "$tmpdir/scan-disk/@"
+
+    scan_kept_data
+    assert_eq '@home @data @vm' "$KEPT_DATA" "kept subvolumes found"
+    assert_eq '' "$KEPT_DATA_ERROR" "no scan error"
+    assert_eq 0 "$OLD_SYSTEM_SET_ASIDE" "no older system set aside"
+    grep -qx -- '-t btrfs -o ro,subvolid=5 /dev/nvme9n1p2 .*' "$tmpdir/scan-mounts"
+    [[ -z $(ls -A "$TMPDIR") ]]
+    disk_holds_data
+
+    touch "$tmpdir/scan-disk/@home/.plain"
+    scan_kept_data
+    assert_eq '@data @vm' "$KEPT_DATA" "a plain @home directory is not a subvolume"
+    rm -r "$tmpdir/scan-disk/@data"
+    scan_kept_data
+    assert_eq '' "$KEPT_DATA" "@vm alone is no earlier installation"
+    rm "$tmpdir/scan-disk/@home/.plain"
+    mkdir -p "$tmpdir/scan-disk/@data" "$tmpdir/scan-disk/@.pre-reinstall" "$tmpdir/scan-disk/@/root/sys-setup-install"
+    scan_kept_data
+    assert_eq 0 "$OLD_SYSTEM_SET_ASIDE" "a set-aside system next to a partial one stays"
+    touch "$tmpdir/scan-disk/@/$FINISHED_MARKER"
+    scan_kept_data
+    assert_eq 1 "$OLD_SYSTEM_SET_ASIDE" "a finished reinstall replaces the older set-aside system"
+
+    rm "$tmpdir/scan-mounts"
+    root_fstype=xfs
+    scan_kept_data
+    assert_eq '' "$KEPT_DATA" "XFS root holds no kept subvolumes"
+    [[ ! -e $tmpdir/scan-mounts ]]
+    root_fstype=btrfs
+    efi_type=0fc63daf-8483-4772-8e79-3d69d8477de4
+    scan_kept_data
+    assert_eq '' "$KEPT_DATA" "partition 1 must be the ESP"
+    refute disk_holds_data
+    efi_type=$ESP_PARTTYPE
+
+    mount_fails=1
+    scan_kept_data
+    assert_eq '' "$KEPT_DATA" "unreadable Btrfs keeps nothing"
+    [[ $KEPT_DATA_ERROR == *'cannot read'* ]]
+    disk_holds_data
+    [[ -z $(ls -A "$TMPDIR") ]]
+)
+
+(
+    set -E
+    trap 'printf "FAIL: setting the old system aside, line %s\n" "$LINENO" >&2' ERR
+    top="$tmpdir/reinstall-top"
+    btrfs() {
+        [[ "$1 $2 $3" == "subvolume delete -R" ]] || return 1
+        printf '%s\n' "${4##*/}" >>"$tmpdir/deleted-subvolumes"
+        rm -rf -- "$4"
+    }
+    make_subvolumes() {
+        local tag=$1 name
+        shift
+        for name; do
+            mkdir -p "$top/$name"
+            printf '%s\n' "$tag" >"$top/$name/tag"
+        done
+    }
+    tag_of() { cat "$top/$1/tag"; }
+
+    make_subvolumes old @ @home @log @cache @docker @snapshots @data
+    set_aside_system_subvolumes "$top"
+    for name in @ @log @cache @docker @snapshots; do
+        assert_eq old "$(tag_of "$name$OLD_SYSTEM_SUFFIX")" "$name set aside"
+        [[ ! -e $top/$name ]]
+    done
+    [[ ! -e $top/@containerd$OLD_SYSTEM_SUFFIX && -d $top/@home && -d $top/@data ]]
+    [[ ! -e $tmpdir/deleted-subvolumes ]]
+
+    make_subvolumes partial @ @log @cache @docker @containerd @snapshots @vm
+    set_aside_system_subvolumes "$top"
+    assert_eq $'@log\n@cache\n@docker\n@containerd\n@snapshots\n@' "$(<"$tmpdir/deleted-subvolumes")" \
+        "a retry deletes the partial system"
+    assert_eq old "$(tag_of @$OLD_SYSTEM_SUFFIX)" "a retry keeps the set-aside system"
+    [[ -d $top/@vm && -d $top/@home ]]
+
+    rm "$tmpdir/deleted-subvolumes"
+    make_subvolumes new @ @log @cache @docker @containerd @snapshots
+    mkdir -p "$top/@/root/sys-setup-install"
+    touch "$top/@/$FINISHED_MARKER"
+    set_aside_system_subvolumes "$top"
+    assert_eq $'@log.pre-reinstall\n@cache.pre-reinstall\n@docker.pre-reinstall\n@snapshots.pre-reinstall\n@.pre-reinstall' \
+        "$(<"$tmpdir/deleted-subvolumes")" "a finished reinstall replaces the older set-aside system"
+    for name in @ @log @cache @docker @containerd @snapshots; do
+        assert_eq new "$(tag_of "$name$OLD_SYSTEM_SUFFIX")" "finished $name set aside"
+    done
+
+    rm -rf "$top"
+    make_subvolumes old @ @log @log$OLD_SYSTEM_SUFFIX
+    if (set_aside_system_subvolumes "$top") 2>/dev/null; then
+        printf 'FAIL: a stray set-aside subvolume was overwritten\n' >&2
+        exit 1
+    fi
+    [[ -d $top/@ ]]
+)
+
+(
+    set -E
+    trap 'printf "FAIL: kept account ids, line %s\n" "$LINENO" >&2' ERR
+    mkdir -p "$tmpdir/kept-home"
+    stat() { printf '1000 1001\n'; }
+    assert_eq '1000 1001' "$(kept_home_ids "$tmpdir/kept-home")" "kept home ids"
+    assert_eq '' "$(kept_home_ids "$tmpdir/no-such-home")" "no kept home"
+    stat() { printf '0 0\n'; }
+    if (kept_home_ids "$tmpdir/kept-home") >/dev/null 2>&1; then
+        printf 'FAIL: a root-owned home gave its ids to the user\n' >&2
+        exit 1
+    fi
+
+    id() { return 1; }
+    kept_home_ids() { [[ $1 == /home/tenant ]] && printf '1001 1001\n'; }
+    getent() { return 2; }
+    groupadd() { printf 'groupadd %s\n' "$*" >>"$tmpdir/tenant-account"; }
+    useradd() { printf 'useradd %s\n' "$*" >>"$tmpdir/tenant-account"; }
+    passwd() { printf 'passwd %s\n' "$*" >>"$tmpdir/tenant-account"; }
+    printf '#!/bin/bash\ndesktop_user=keng\ntenant=tenant\ntenant_uid=1001\n' >"$tmpdir/setup-tenant.sh"
+    restore_kept_tenant_account "$tmpdir/setup-tenant.sh" >/dev/null
+    assert_eq $'groupadd -g 1001 tenant\nuseradd -M -u 1001 -g tenant -s /bin/bash -c Games tenant\npasswd -l tenant' \
+        "$(<"$tmpdir/tenant-account")" "kept tenant home gets its account back"
+    rm "$tmpdir/tenant-account"
+    id() { return 0; }
+    restore_kept_tenant_account "$tmpdir/setup-tenant.sh"
+    [[ ! -e $tmpdir/tenant-account ]]
+)
+
+(
+    set -E
+    trap 'printf "FAIL: kept SSH key files, line %s\n" "$LINENO" >&2' ERR
+    INSTALL_USER=keng
+    install() { printf '%s\n' "${*: -1}" >>"$tmpdir/installed-user-files"; }
+    printf 'key\n' >"$tmpdir/enrolled-key"
+    printf 'key\n' >"$tmpdir/same-key"
+    printf 'other\n' >"$tmpdir/other-key"
+    install_new_user_file 600 keng "$tmpdir/enrolled-key" "$tmpdir/same-key" 2>"$tmpdir/key-warnings"
+    install_new_user_file 600 keng "$tmpdir/enrolled-key" "$tmpdir/other-key" 2>>"$tmpdir/key-warnings"
+    install_new_user_file 600 keng "$tmpdir/enrolled-key" "$tmpdir/new-key"
+    assert_eq "$tmpdir/new-key" "$(<"$tmpdir/installed-user-files")" "only a missing key file is installed"
+    assert_eq "warning: kept $tmpdir/other-key, which differs from the enrolled key" "$(<"$tmpdir/key-warnings")" \
+        "a differing kept key is reported"
+)
+
+(
+    set -E
+    trap 'printf "FAIL: disk mode setting, line %s\n" "$LINENO" >&2' ERR
+    unset DISK_MODE
+    set_default_config
+    assert_eq '' "$DISK_MODE" "disk mode waits for the disk scan"
+    TARGET_DISK=/dev/disk/by-id/nvme-test
+    DISK_MODE=keep
+    write_settings "$tmpdir/settings.env"
+    grep -qx 'DISK_MODE=keep' "$tmpdir/settings.env"
+    unset DISK_MODE
+    load_config_file "$tmpdir/settings.env"
+    assert_eq keep "$DISK_MODE" "disk mode saved with the answers"
+    set_default_config
+    assert_eq keep "$DISK_MODE" "a saved disk mode stays"
+    ROOT_PARTUUID=abc
+    write_chroot_env "$tmpdir/install.env"
+    grep -qx 'DISK_MODE=keep' "$tmpdir/install.env"
+
+    KEPT_DATA='' KEPT_DATA_ERROR='' OLD_SYSTEM_SET_ASIDE=0
+    [[ -n $(setting_error DISK_MODE) ]]
+    KEPT_DATA='@home @data @vm'
+    [[ -z $(setting_error DISK_MODE) ]]
+    ROOT_FS=xfs
+    [[ $(setting_error ROOT_FS) == *'btrfs to keep'* ]]
+    ROOT_FS=btrfs
+    [[ -z $(setting_error ROOT_FS) ]]
+    DISK_MODE=wipe
+    [[ -n $(setting_error DISK_MODE) ]]
+    DISK_MODE=erase
+    [[ -z $(setting_error DISK_MODE) ]]
+    [[ $(setting_warning DISK_MODE) == 'this erases @home @data @vm' ]]
+    DISK_MODE=keep OLD_SYSTEM_SET_ASIDE=1
+    [[ $(setting_warning DISK_MODE) == *'set aside as *.pre-reinstall' ]]
+    [[ $(show_install_plan) == *'Existing data:     keep @home, @data and @vm, replace the system'* ]]
+)
+
+(
+    set -E
+    trap 'printf "FAIL: erase confirmation, line %s\n" "$LINENO" >&2' ERR
+    KEPT_DATA='@home @data @vm' KEPT_DATA_ERROR=''
+    choose_disk_mode <<<'' >/dev/null 2>&1
+    assert_eq keep "$DISK_MODE" "Enter keeps the data"
+    choose_disk_mode <<<$'erase\ny\nERASE' >/dev/null 2>&1
+    assert_eq erase "$DISK_MODE" "only ERASE in capitals erases the data"
+    install_confirmed ERASE
+    refute install_confirmed y
+    refute install_confirmed erase
+    [[ $(install_prompt /dev/nvme9n1) == 'Type ERASE to erase /dev/nvme9n1 with all its data and install:' ]]
+    DISK_MODE=keep
+    install_confirmed Y
+    refute install_confirmed ERASE
+    [[ $(install_prompt /dev/nvme9n1) == *'keep @home, @data and @vm:' ]]
+    KEPT_DATA='' KEPT_DATA_ERROR='cannot read the Btrfs partition'
+    DISK_MODE=erase
+    install_confirmed ERASE
+    refute install_confirmed yes
+    KEPT_DATA_ERROR=''
+    choose_disk_mode </dev/null >/dev/null
+    assert_eq erase "$DISK_MODE" "a disk without data is erased without asking"
+    install_confirmed yes
+    refute install_confirmed ERASE
+    [[ $(install_prompt /dev/nvme9n1) == 'Type y to ERASE /dev/nvme9n1 and install:' ]]
+)
+
+(
+    set -E
+    trap 'printf "FAIL: data snapshots config, line %s\n" "$LINENO" >&2' ERR
+    cat >"$tmpdir/snapper-template" <<'EOF'
+# subvolume to snapshot
+SUBVOLUME="/"
+FSTYPE="btrfs"
+ALLOW_USERS=""
+SYNC_ACL="no"
+NUMBER_CLEANUP="yes"
+NUMBER_LIMIT="50"
+NUMBER_LIMIT_IMPORTANT="10"
+TIMELINE_CREATE="yes"
+TIMELINE_CLEANUP="yes"
+TIMELINE_LIMIT_HOURLY="10"
+TIMELINE_LIMIT_DAILY="10"
+TIMELINE_LIMIT_WEEKLY="0"
+TIMELINE_LIMIT_MONTHLY="10"
+TIMELINE_LIMIT_YEARLY="10"
+EOF
+    expected_snapper='# subvolume to snapshot
+SUBVOLUME="/home/keng/Data"
+FSTYPE="btrfs"
+ALLOW_USERS="keng"
+SYNC_ACL="yes"
+NUMBER_CLEANUP="yes"
+NUMBER_LIMIT="10"
+NUMBER_LIMIT_IMPORTANT="5"
+TIMELINE_CREATE="yes"
+TIMELINE_CLEANUP="yes"
+TIMELINE_LIMIT_HOURLY="12"
+TIMELINE_LIMIT_DAILY="7"
+TIMELINE_LIMIT_WEEKLY="2"
+TIMELINE_LIMIT_MONTHLY="0"
+TIMELINE_LIMIT_YEARLY="0"
+TIMELINE_LIMIT_QUARTERLY="0"'
+    assert_eq "$expected_snapper" \
+        "$(render_snapper_config "$tmpdir/snapper-template" SUBVOLUME=/home/keng/Data ALLOW_USERS=keng "${DATA_SNAPPER_SETTINGS[@]}")" \
+        "data snapper config"
+
+    printf '## Path: System/Snapper\nSNAPPER_CONFIGS="root"\n' >"$tmpdir/conf.d-snapper"
+    add_snapper_config data "$tmpdir/conf.d-snapper"
+    add_snapper_config data "$tmpdir/conf.d-snapper"
+    assert_eq $'## Path: System/Snapper\nSNAPPER_CONFIGS="root data"' "$(<"$tmpdir/conf.d-snapper")" "data config registered once"
+    printf 'SNAPPER_CONFIGS=""\n' >"$tmpdir/conf.d-snapper"
+    add_snapper_config data "$tmpdir/conf.d-snapper"
+    assert_eq 'SNAPPER_CONFIGS="data"' "$(<"$tmpdir/conf.d-snapper")" "first snapper config"
+    : >"$tmpdir/conf.d-snapper"
+    add_snapper_config data "$tmpdir/conf.d-snapper"
+    assert_eq 'SNAPPER_CONFIGS="data"' "$(<"$tmpdir/conf.d-snapper")" "snapper config list added"
+)
+
+assert_eq $'user:956\ndefault:user:956' "$(stale_acl_entries <<'EOF'
+user::rwx
+user:libvirt-qemu:rwx
+user:956:rwx
+group::---
+mask::rwx
+other::---
+default:user::rwx
+default:user:libvirt-qemu:rwx
+default:user:956:rwx
+default:group::---
+EOF
+)" "ACL entries of uids without an account"
+
+(
+    set -E
+    trap 'printf "FAIL: data layout, line %s\n" "$LINENO" >&2' ERR
+    INSTALL_USER=keng ROOT_FS=btrfs ROOT_PARTUUID=abc
+    top="$tmpdir/layout-top"
+    log_file="$tmpdir/layout-commands"
+    record() { printf '%s\n' "$*" >>"$log_file"; }
+    mountpoint() { return 0; }
+    mount() { record "mount $*"; }
+    umount() { record "umount ${1#"$top"/}"; }
+    id() { [[ $1 == -gn ]] && printf 'keng\n'; return 0; }
+    install() {
+        local target=${*: -1}
+        mkdir -p -- "$target"
+        record "install ${*:1:$#-1} ${target#"$top"/}"
+    }
+    stat() { [[ -O ${*: -1} && ! -e ${*: -1}/.kept ]] && printf '0\n' || printf '1000\n'; }
+    chown() { record "chown $1 ${2#"$top"/}"; }
+    chmod() { record "chmod $1 ${2#"$top"/}"; }
+    chattr() { record "chattr $1 ${2#"$top"/}"; }
+    btrfs() { mkdir -p "$3"; record "btrfs $1 $2 ${3#"$top"/}"; }
+    getfacl() { [[ ${*: -1} == */disks ]] && printf 'user::rwx\nuser:956:rwx\n'; return 0; }
+    setfacl() {
+        local target=${*: -1}
+        record "setfacl $1 $2 ${target#"$top"/}"
+    }
+
+    mkdir -p "$top/@home/keng" "$top/@data" "$top/@vm"
+    prepare_data_layout "$top" >/dev/null
+    grep -qx 'chattr +C @vm/disks' "$log_file"
+    grep -qx 'chown keng:keng @data' "$log_file"
+    grep -qx 'chmod 700 @vm' "$log_file"
+    grep -qx 'btrfs subvolume create @data/.snapshots' "$log_file"
+    refute grep -q 'chattr -i' "$log_file"
+    assert_eq $'@home/keng/Data\n@home/keng/Documents\n@home/keng/Downloads\n@home/keng/Music\n@home/keng/Pictures\n@home/keng/Videos\n@data/VMs' \
+        "$(sed -n 's/^chattr +i //p' "$log_file")" "immutable mountpoints"
+    assert_eq 'umount' "$(tail -n1 "$log_file" | cut -d' ' -f1)" "top level unmounted last"
+    [[ $(grep -n 'chattr +i' "$log_file" | head -n1 | cut -d: -f1) -gt $(grep -n 'setfacl' "$log_file" | tail -n1 | cut -d: -f1) ]]
+    grep -qx 'setfacl -x user:956 @vm/disks' "$log_file"
+    grep -qx 'setfacl -m u:libvirt-qemu:x @vm' "$log_file"
+
+    rm "$log_file"
+    touch "$top/@data/.kept" "$top/@vm/.kept" "$top/@data/Documents/.kept" "$top/@home/keng/Music/stray"
+    prepare_data_layout "$top" >/dev/null 2>"$tmpdir/layout-warnings"
+    assert_eq $'@home/keng/Data\n@home/keng/Documents\n@home/keng/Downloads\n@home/keng/Music\n@home/keng/Pictures\n@home/keng/Videos\n@data/VMs' \
+        "$(sed -n 's/^chattr -i //p' "$log_file")" "kept mountpoints made writable first"
+    refute grep -q '^install\|^chown\|chattr +C' "$log_file"
+    grep -q '@home/keng/Music is not empty' "$tmpdir/layout-warnings"
+    [[ $(grep -n 'chattr +i' "$log_file" | head -n1 | cut -d: -f1) -gt $(grep -n 'setfacl' "$log_file" | tail -n1 | cut -d: -f1) ]]
+)
+
+(
+    set -E
+    trap 'printf "FAIL: kept workstation files, line %s\n" "$LINENO" >&2' ERR
+    dotfiles=$tmpdir/ws-dotfiles
+    home=$tmpdir/ws-home
+    mkdir -p "$dotfiles/workstation/.config/x" "$dotfiles/workstation/.local/state/wp" "$home/.config/x" "$home/.local/state/wp"
+    printf 'saved\n' | tee "$dotfiles/workstation/.config/a.ini" "$dotfiles/workstation/.config/x/b.xml" \
+        "$dotfiles/workstation/.local/state/wp/c" >/dev/null
+    printf 'live\n' >"$home/.local/state/wp/c"
+    ln -s ../../../ws-dotfiles/workstation/.config/x/b.xml "$home/.config/x/b.xml"
+    assert_eq '.local/state/wp/c' "$(kept_workstation_files "$dotfiles/workstation" "$home")" \
+        "only real files in the kept home are kept"
+    assert_eq '' "$(kept_workstation_files "$tmpdir/no-package" "$home")" "no workstation package"
+    assert_eq '--ignore=^\.config/x/b\.xml' "$(stow_ignore_options <<<'.config/x/b.xml')" "ignore option is escaped"
+    assert_eq '' "$(stow_ignore_options <<<'')" "nothing kept, no ignore options"
+    if command -v stow >/dev/null; then
+        if stow -n -d "$dotfiles" -t "$home" --no-folding workstation 2>/dev/null; then
+            printf 'FAIL: stow accepted a real file over a link target\n' >&2
+            exit 1
+        fi
+        mapfile -t ignore < <(kept_workstation_files "$dotfiles/workstation" "$home" | stow_ignore_options)
+        stow -d "$dotfiles" -t "$home" --no-folding "${ignore[@]}" workstation
+        [[ -L $home/.config/a.ini && -L $home/.config/x/b.xml && ! -L $home/.local/state/wp/c ]]
+        assert_eq live "$(<"$home/.local/state/wp/c")" "the kept file is untouched"
+    fi
+)
 
 printf 'archlinux installer tests passed\n'

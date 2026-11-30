@@ -5,6 +5,7 @@ ARCH_STOW_PACKAGES=(
     autostart
     btop
     broadcast-linux
+    cargo
     claude
     codex
     deskshell
@@ -62,26 +63,49 @@ install_user_ssh_keys() {
     [[ -n $user_home ]] || die "home directory not found for $INSTALL_USER"
     ssh_dir="$user_home/.ssh"
     install -d -m700 -o "$INSTALL_USER" -g "$group" "$ssh_dir"
-    if [[ -f $INSTALL_STATE/known_hosts ]]; then
+    if [[ -f $INSTALL_STATE/known_hosts && ! -e $ssh_dir/known_hosts ]]; then
         install -m644 -o "$INSTALL_USER" -g "$group" "$INSTALL_STATE/known_hosts" "$ssh_dir/known_hosts"
     fi
     for dir in "$INSTALL_STATE"/yubikeys/*/; do
         [[ -f $dir/ssh_name ]] || continue
         name=$(<"$dir/ssh_name")
-        install -m600 -o "$INSTALL_USER" -g "$group" "$dir/ssh/key" "$ssh_dir/$name"
-        install -m644 -o "$INSTALL_USER" -g "$group" "$dir/ssh/key.pub" "$ssh_dir/$name.pub"
+        install_new_user_file 600 "$group" "$dir/ssh/key" "$ssh_dir/$name"
+        install_new_user_file 644 "$group" "$dir/ssh/key.pub" "$ssh_dir/$name.pub"
     done
+}
+
+# A kept home may already have the file, and the user's copy wins.
+install_new_user_file() {
+    local mode=$1 group=$2 source=$3 target=$4
+    if [[ -e $target ]]; then
+        cmp -s "$source" "$target" || warn "kept $target, which differs from the enrolled key"
+        return 0
+    fi
+    install -m "$mode" -o "$INSTALL_USER" -g "$group" "$source" "$target"
 }
 
 install_dotfiles_checkout() {
     section "Installing dotfiles checkout"
     local group
     group=$(id -gn "$INSTALL_USER")
-    if [[ ! -d $DOTFILES_DIR/.git ]]; then
+    if [[ -d $DOTFILES_DIR/.git ]]; then
+        log "keeping the existing checkout in $DOTFILES_DIR"
+        fetch_into_kept_dotfiles || warn "could not update origin/$DOTFILES_BRANCH in $DOTFILES_DIR"
+    else
+        [[ ! -e $DOTFILES_DIR ]] || die "$DOTFILES_DIR exists but is not a Git checkout; move it away"
         [[ -d $INSTALL_STATE/dotfiles/.git ]] || die "dotfiles were not cloned before installation"
         cp -a "$INSTALL_STATE/dotfiles" "$DOTFILES_DIR"
     fi
     chown -R "$INSTALL_USER:$group" "$DOTFILES_DIR"
+}
+
+# A kept checkout may hold unfinished work, so only its origin ref moves. It comes from
+# the clone made during the questions, because fetching over SSH would wait for a YubiKey.
+fetch_into_kept_dotfiles() {
+    local -a git=(git -c "safe.directory=$DOTFILES_DIR" -C "$DOTFILES_DIR")
+    [[ $("${git[@]}" remote get-url origin 2>/dev/null) == "$DOTFILES_REPO" ]] || return 0
+    "${git[@]}" fetch --no-tags "$INSTALL_STATE/dotfiles" \
+        "refs/heads/$DOTFILES_BRANCH:refs/remotes/origin/$DOTFILES_BRANCH"
 }
 
 install_zsh_plugins() {
@@ -98,12 +122,43 @@ install_zsh_plugins() {
     '
 }
 
+# Apps save some workstation files by replacing the link with a real file. In a kept
+# home that file is the current state, so it stays and only the rest is linked.
+kept_workstation_files() {
+    local package=$1 home=$2 file
+    [[ -d $package ]] || return 0
+    while IFS= read -r file; do
+        [[ -f $home/$file && ! -L $home/$file ]] || continue
+        printf '%s\n' "$file"
+    done < <(cd "$package" && find . -type f -printf '%P\n' | sort)
+}
+
+# Stow anchors --ignore at the end of the path relative to the target.
+stow_ignore_options() {
+    local file
+    while IFS= read -r file; do
+        [[ -n $file ]] || continue
+        printf -- '--ignore=^%s\n' "$(sed 's/[][\\.*^$+?(){}|]/\\&/g' <<<"$file")"
+    done
+}
+
 stow_dotfiles() {
     section "Linking dotfiles"
+    local user_home kept="" file
+    if [[ ${DISK_MODE:-erase} == keep ]]; then
+        user_home=$(getent passwd "$INSTALL_USER" | cut -d: -f6)
+        [[ -n $user_home ]] || die "home directory not found for $INSTALL_USER"
+        kept=$(kept_workstation_files "$DOTFILES_DIR/workstation" "$user_home")
+        while IFS= read -r file; do
+            [[ -z $file ]] || warn "kept $user_home/$file instead of linking it to the workstation package"
+        done <<<"$kept"
+    fi
     runuser -u "$INSTALL_USER" -- bash -lc '
         set -euo pipefail
         cd "$1"
-        shift
+        ignore=()
+        [[ -z $2 ]] || mapfile -t ignore <<<"$2"
+        shift 2
         packages=()
         for package in "$@"; do
             if [[ -d $package ]]; then
@@ -113,20 +168,24 @@ stow_dotfiles() {
             fi
         done
         set -- "${packages[@]}"
-        rm -f ~/.zshrc
-        # keep stow folding at icons/default and systemd/user so app-installed icon dirs and
-        # enable links stay out of the repo
-        mkdir -p ~/.local/bin ~/.local/share/icons ~/.config/qalculate ~/.config/opencode ~/.config/systemd/user
+        # Only the Oh My Zsh template or a link; a kept real file makes stow stop instead.
+        if [[ -L ~/.zshrc ]] || cmp -s ~/.zshrc ~/.oh-my-zsh/templates/zshrc.zsh-template; then
+            rm -f ~/.zshrc
+        fi
+        # keep stow folding at icons/default and systemd/user so app-installed icon dirs,
+        # enable links and the cargo registry stay out of the repo
+        mkdir -p ~/.local/bin ~/.local/share/icons ~/.config/qalculate ~/.config/opencode ~/.config/systemd/user \
+            ~/.cargo
         install -d -m 700 ~/.gnupg
         stow -n -v "$@"
         stow -R -v "$@"
         # Extra plain preferences use file links so newly generated files stay
         # in HOME, outside Git. Older dotfiles checkouts may lack this package.
         if [[ -d workstation ]]; then
-            stow -n -v --no-folding workstation
-            stow -R -v --no-folding workstation
+            stow -n -v --no-folding "${ignore[@]}" workstation
+            stow -R -v --no-folding "${ignore[@]}" workstation
         fi
-    ' bash "$DOTFILES_DIR" "${ARCH_STOW_PACKAGES[@]}"
+    ' bash "$DOTFILES_DIR" "$(stow_ignore_options <<<"$kept")" "${ARCH_STOW_PACKAGES[@]}"
 }
 
 configure_default_browser() {
@@ -150,6 +209,10 @@ apply_workstation_preferences() {
     local user_home script_dir
     user_home=$(getent passwd "$INSTALL_USER" | cut -d: -f6)
     [[ -n $user_home ]] || die "home directory not found for $INSTALL_USER"
+    if [[ ${DISK_MODE:-erase} == keep && -e $user_home/.config/dconf/user ]]; then
+        log "keeping the desktop preferences of the kept home"
+        return 0
+    fi
     # The installer lives under /root, which the target user cannot traverse.
     script_dir=$(mktemp -d)
     chmod 755 "$script_dir"
@@ -256,7 +319,24 @@ setup_tenant_user() {
     script=$(tenant_setup_script)
     [[ -f $script ]] || return 0
     section "Setting up the tenant user"
+    restore_kept_tenant_account "$script"
     bash "$script"
+}
+
+# setup-tenant.sh fills the tenant home only when it creates the account, since root
+# must not follow links the tenant may have planted there. A kept home has run tenant
+# code, so give the account back first and the script skips that part.
+restore_kept_tenant_account() {
+    local name ids uid gid
+    name=$(awk -F= '$1 == "tenant" { gsub(/["\047]/, "", $2); print $2; exit }' "$1")
+    [[ -n $name ]] && ! id "$name" >/dev/null 2>&1 || return 0
+    ids=$(kept_home_ids "/home/$name")
+    [[ -n $ids ]] || return 0
+    read -r uid gid <<<"$ids"
+    getent group "$name" >/dev/null || groupadd -g "$gid" "$name"
+    useradd -M -u "$uid" -g "$name" -s /bin/bash -c Games "$name"
+    passwd -l "$name" >/dev/null
+    log "restored the $name account with uid $uid for its kept home"
 }
 
 run_dotfiles_install() {

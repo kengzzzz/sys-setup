@@ -69,12 +69,30 @@ configure_yubikey_system_auth() {
     patch_system_auth_file /etc/pam.d/system-auth "$(<"$keys_dir/origin")"
 }
 
+# Files in a kept home still belong to the old account's ids.
+kept_home_ids() {
+    local home=$1 uid gid
+    [[ -d $home ]] || return 0
+    read -r uid gid < <(stat -c '%u %g' -- "$home")
+    ((uid >= 1000 && gid >= 1000)) || die "$home belongs to $uid:$gid, not to a regular user"
+    printf '%s %s\n' "$uid" "$gid"
+}
+
 create_user() {
+    local ids uid gid
     if id "$INSTALL_USER" >/dev/null 2>&1; then
         warn "user already exists: $INSTALL_USER"
-    else
-        useradd -m -G wheel -s /bin/zsh "$INSTALL_USER"
+        return 0
     fi
+    ids=$(kept_home_ids "/home/$INSTALL_USER")
+    if [[ -z $ids ]]; then
+        useradd -m -G wheel -s /bin/zsh "$INSTALL_USER"
+        return 0
+    fi
+    read -r uid gid <<<"$ids"
+    getent group "$INSTALL_USER" >/dev/null || groupadd -g "$gid" "$INSTALL_USER"
+    useradd -M -u "$uid" -g "$INSTALL_USER" -G wheel -s /bin/zsh "$INSTALL_USER"
+    log "$INSTALL_USER keeps uid $uid and gid $gid from the kept home"
 }
 
 configure_accounts() {

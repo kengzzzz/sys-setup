@@ -48,10 +48,11 @@ EOF
 
 firmware_boot_entry() {
     local efi_partuuid=$1
+    # Read to the end: an early exit kills efibootmgr with SIGPIPE, which pipefail reports.
     efibootmgr -v 2>/dev/null | awk -v uuid="${efi_partuuid,,}" '
-        /^Boot[0-9A-Fa-f]{4}/ && index(tolower($0), uuid) && index(tolower($0), "limine_x64.efi") {
+        !found && /^Boot[0-9A-Fa-f]{4}/ && index(tolower($0), uuid) && index(tolower($0), "limine_x64.efi") {
             print substr($1, 5, 4)
-            exit
+            found = 1
         }'
 }
 

@@ -13,6 +13,8 @@ source_installer_libs() {
     source "$SCRIPT_DIR/lib/steps.sh"
     # shellcheck source=lib/disk.sh
     source "$SCRIPT_DIR/lib/disk.sh"
+    # shellcheck source=lib/data.sh
+    source "$SCRIPT_DIR/lib/data.sh"
     # shellcheck source=lib/packages.sh
     source "$SCRIPT_DIR/lib/packages.sh"
     # shellcheck source=lib/boot.sh
@@ -132,10 +134,16 @@ finish_target() {
     save_live_fixes
     create_initial_snapshot
     prefer_installed_system
+    mark_install_finished
 }
 
 ask_questions() {
-    [[ -n $TARGET_DISK && -z $(target_disk_error) ]] || choose_target_disk
+    if [[ -n $TARGET_DISK && -z $(target_disk_error) ]]; then
+        scan_kept_data
+        [[ -n $DISK_MODE ]] || choose_disk_mode
+    else
+        choose_target_disk
+    fi
     collect_credentials
     plan_screen
     show_install_plan
@@ -180,9 +188,13 @@ main() {
         CUSTOM_KERNEL_PACKAGES_DIR=$STATE_DIR/kernel
         run_step "Building the custom kernel" prepare_custom_kernel_packages "$CUSTOM_KERNEL_PACKAGES_DIR"
     fi
-    run_step "Checking packages before erasing the disk" validate_package_selection
+    run_step "Checking packages before changing the disk" validate_package_selection
     setup_mount_cleanup
-    run_step "Partitioning and formatting the disk" prepare_target_disk
+    if [[ $DISK_MODE == keep ]]; then
+        run_step "Setting the old system aside" prepare_target_disk
+    else
+        run_step "Partitioning and formatting the disk" prepare_target_disk
+    fi
     run_step "Installing the base system" install_base_system
     run_step "$CHROOT_STEP" run_chroot_install
     run_step "Finishing the new system" finish_target

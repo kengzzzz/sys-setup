@@ -62,7 +62,7 @@ WORKLOAD_PACKAGES=(
 
 filesystem_packages() {
     if [[ ${ROOT_FS:-btrfs} == btrfs ]]; then
-        printf '%s\n' btrfs-progs snapper snap-pac rsync
+        printf '%s\n' btrfs-progs snapper snap-pac rsync e2fsprogs
     else
         printf '%s\n' xfsprogs
     fi
@@ -128,10 +128,13 @@ pacstrap_base() {
 
 generate_fstab() {
     section "Generating fstab"
+    local data
     genfstab -U /mnt >/mnt/etc/fstab
     if [[ $ROOT_FS == btrfs ]]; then
         # Restoring a snapshot changes its ID. Mount by the stable subvolume path.
         sed -i '/[[:space:]]btrfs[[:space:]]/ { s/subvolid=[0-9]*,//g; s/,subvolid=[0-9]*//g; }' /mnt/etc/fstab
+        data=$(render_data_fstab /mnt/etc/fstab "$INSTALL_USER")
+        printf '%s\n' "$data" >>/mnt/etc/fstab
     fi
 }
 
@@ -145,7 +148,7 @@ install_official_packages() {
 }
 
 validate_package_selection() {
-    section "Checking package availability before erasing the disk"
+    section "Checking package availability before changing the disk"
     local db_dir metadata expected_nvidia available_nvidia deskshell
     validate_custom_kernel_packages
     deskshell=$(deskshell_package "$STATE_DIR/deskshell")

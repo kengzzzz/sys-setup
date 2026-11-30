@@ -18,7 +18,7 @@ enable_system_services() {
     local services=("${SYSTEM_SERVICES[@]}")
     if [[ ${ROOT_FS:-btrfs} == btrfs ]]; then
         systemctl disable fstrim.timer
-        services+=(snapper-cleanup.timer btrfs-scrub@-.timer)
+        services+=(snapper-timeline.timer snapper-cleanup.timer btrfs-scrub@-.timer)
     else
         services+=(fstrim.timer xfs_scrub_all.timer)
     fi
@@ -111,6 +111,8 @@ configure_tailscale_first_login() {
     group=$(id -gn "$INSTALL_USER")
     [[ -n $user_home ]] || die "home directory not found for $INSTALL_USER"
 
+    # A kept home has the old system's marker, but the new system starts logged out.
+    rm -f "$user_home/.local/state/sys-setup/tailscale-login.done"
     install -Dm755 "$archlinux_dir/scripts/tailscale-login.sh" /usr/local/bin/sys-setup-tailscale-login
     read -ra args <<<"$TAILSCALE_UP_ARGS"
     install -d /etc/sys-setup

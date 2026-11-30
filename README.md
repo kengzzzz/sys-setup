@@ -16,8 +16,9 @@ egl-wayland2, FreeRDP and btop come from [patched-pkgs](https://github.com/kengz
 A patched package that does not match the system's libraries stays stock. deskshell
 and the patched packages are built for znver5.
 
-`bash archlinux/install.sh --dry-run` previews the install. See
-[recovery](archlinux/RECOVERY.md).
+`bash archlinux/install.sh --dry-run` previews the install. On a disk it installed
+before, the installer can keep `@home`, `@data` and `@vm` and replace only the system.
+See [recovery](archlinux/RECOVERY.md).
 
 To save desktop preferences into the private `workstation` Stow package, run
 `python archlinux/scripts/workstation-preferences.py save`.
