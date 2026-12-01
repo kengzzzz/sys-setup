@@ -9,10 +9,10 @@
 ## Propeller
 
 - Files: `propeller_cc_profile.txt`, `propeller_ld_profile.txt`
-- Collected: 2026-11-23 on `linux-profiler 7.3.6-1` (EEVDF, ThinLTO, the `kernel.afdo` above) with `propeller`, 25 min, path cloning on
-- Profiled build ID: `7260299586d2a232d63e4adeea60f817cba4eb07`
-- SHA-256 cc: `9490e51d28ed1c4743227262c375b37fa560f63e76846c81cc2af882b02affb5`
-- SHA-256 ld: `f2c801ba49423f14fa8666cfd05a89a431aab3b8845eed1fa1420bad5bfa36ab`
+- Collected: 2026-12-01 on `linux-profiler 7.3.7-1` (CachyOS 7.3.7-2 source, EEVDF, ThinLTO, the `kernel.afdo` above) with `propeller`, 30 min, path cloning on
+- Profiled build ID: `b9c9dafa99679422a614ee0d607c986ee23b891f`
+- SHA-256 cc: `3bec9dd0bc5fdcc0b67b76dd976bde20acacb971adf8fb8df411da87fecbd727`
+- SHA-256 ld: `cb8a71e93a2fd9247c538b947e6c37f2e12d1be1f9ba52be942d5641d2099168`
 
 Update this file when you replace a profile, then rebuild with `--build`. A new
 `kernel.afdo` needs a new Propeller profile.
