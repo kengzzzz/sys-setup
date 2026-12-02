@@ -8,5 +8,6 @@ models/
 tailscale
 __pycache__/
 
-# Desktop Compose pins are versioned build inputs.
+# Kernel Compose pins are versioned build inputs.
 !kernel/desktop/.env
+!kernel/rpi/.env

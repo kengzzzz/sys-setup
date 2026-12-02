@@ -1,0 +1,25 @@
+name: rpi
+
+x-kernel-service: &kernel-service
+  build:
+    context: .
+    args:
+      DEBIAN_IMAGE_DIGEST: ${DEBIAN_IMAGE_DIGEST:?set DEBIAN_IMAGE_DIGEST}
+      KERNEL_GIT_REMOTE: ${KERNEL_GIT_REMOTE:?set KERNEL_GIT_REMOTE}
+      KERNEL_REF: ${KERNEL_REF:?set KERNEL_REF}
+  image: rpi-kernel-toolchain
+  network_mode: none
+  tmpfs:
+    - /build:rw,exec,size=${BUILD_TMPFS_SIZE:-12G},mode=1777
+  volumes:
+    - ./scripts:/scripts:ro
+    - ./out:/out
+
+services:
+  kernel-builder:
+    <<: *kernel-service
+    command: [bash, /scripts/build-kernel.sh]
+
+  kernel-config:
+    <<: *kernel-service
+    command: [bash, /scripts/build-kernel.sh, --config-only]
