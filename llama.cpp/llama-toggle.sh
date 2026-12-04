@@ -4,8 +4,6 @@ set -u
 
 project_dir="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 compose=(docker compose --project-directory "$project_dir" -f "$project_dir/docker-compose.yml")
-runtime_dir="${XDG_RUNTIME_DIR:-/tmp}/llama.cpp"
-mtp_env="$runtime_dir/mtp.env"
 
 notify() {
     notify-send --app-name="llama.cpp" "$1" "$2"
@@ -15,38 +13,11 @@ is_running() {
     [[ -n "$("${compose[@]}" ps --status running -q llama-server 2>/dev/null)" ]]
 }
 
-current_mode() {
-    if ! is_running; then
-        printf 'stopped\n'
-    elif docker inspect llama-server --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null \
-        | grep -q '^LLAMA_ARG_SPEC_TYPE='; then
-        printf 'MTP\n'
-    else
-        printf 'non-MTP\n'
-    fi
-}
-
 start() {
-    local mode="$1"
-    local env_file="$project_dir/.env"
-
-    if [[ "$mode" == "MTP" ]]; then
-        mkdir -p "$runtime_dir"
-        chmod 700 "$runtime_dir"
-        umask 077
-        cat "$project_dir/.env" "$project_dir/mtp.env" > "$mtp_env"
-        env_file="$mtp_env"
-    fi
-
-    if is_running && ! "${compose[@]}" down; then
-        notify "llama.cpp error" "Failed to stop the current model server."
-        exit 1
-    fi
-
-    if env LLAMA_ENV_FILE="$env_file" "${compose[@]}" up -d; then
-        notify "llama.cpp starting ($mode)" "The model server is loading in the background."
+    if "${compose[@]}" up -d; then
+        notify "llama.cpp starting" "The model server is loading in the background."
     else
-        notify "llama.cpp error" "Failed to start the model server in $mode mode."
+        notify "llama.cpp error" "Failed to start the model server."
         exit 1
     fi
 }
@@ -61,29 +32,26 @@ stop() {
 }
 
 case "${1:-menu}" in
-    mtp)
-        start "MTP"
-        ;;
-    non-mtp)
-        start "non-MTP"
+    start)
+        start
         ;;
     stop)
         stop
         ;;
     menu)
-        status="$(current_mode)"
+        status=stopped
+        is_running && status=running
         choice="$(zenity --list --title="llama.cpp: $status" \
-            --text="Choose the model server mode" --column="Action" \
-            "Use non-MTP" "Use MTP" "Stop llama.cpp")"
+            --text="Choose an action" --column="Action" \
+            "Start llama.cpp" "Stop llama.cpp")"
 
         case "$choice" in
-            "Use non-MTP") start "non-MTP" ;;
-            "Use MTP") start "MTP" ;;
+            "Start llama.cpp") start ;;
             "Stop llama.cpp") stop ;;
         esac
         ;;
     *)
-        printf 'Usage: %s [menu|mtp|non-mtp|stop]\n' "$0" >&2
+        printf 'Usage: %s [menu|start|stop]\n' "$0" >&2
         exit 2
         ;;
 esac

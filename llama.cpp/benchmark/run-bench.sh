@@ -15,7 +15,7 @@ source "${env_ref}"
 set +a
 
 IMAGE="${BENCHMARK_IMAGE:-llama-server}"
-read -r -a ARMS <<< "${BENCHMARK_ARMS:-default mtp}"
+read -r -a ARMS <<< "${BENCHMARK_ARMS:-default}"
 compose=(docker compose --project-directory "${ROOT_DIR}" -f "${ROOT_DIR}/docker-compose.yml")
 
 if [[ -n "$(docker ps -q -f name="^${SERVICE}$")" ]]; then

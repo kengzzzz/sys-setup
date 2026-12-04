@@ -138,7 +138,11 @@ class Bench:
         targets = [t for t in (8_000, 32_000, 64_000, 120_000, 200_000, 250_000) if t + 2_048 < self.n_ctx]
         for target in targets:
             sampler.phase = f"prefill_{target // 1000}k"
-            body, _ = self.code(max(0, target - 8_600))
+            want = max(0, target - 8_600)
+            body, _ = self.code(want)
+            got = len(self.post("/tokenize", {"content": body})["tokens"])
+            if got:
+                body, _ = self.code(want * want // got)
             messages = [{"role": "system", "content": self.system},
                         {"role": "user", "content": f"Review the following files for bugs.\n\n{body}"}]
             r = self.chat(messages, 64, tools=self.nonce_tools(random.getrandbits(64)))
@@ -266,7 +270,7 @@ def report(path, results_dir, arms):
         "", "## Settings", "", head, sep,
         "| model file | " + " | ".join(f"`{pathlib.Path(data[a]['config'].get('model_path') or '-').name}`" for a in arms) + " |",
     ]
-    for key in ("LLAMA_ARG_CTX_SIZE", "LLAMA_ARG_UBATCH", "LLAMA_ARG_N_PARALLEL", "LLAMA_ARG_CACHE_TYPE_K",
+    for key in ("LLAMA_ARG_CTX_SIZE", "LLAMA_ARG_UBATCH", "LLAMA_ARG_N_PARALLEL", "LLAMA_ARG_CPU_MOE", "LLAMA_ARG_N_CPU_MOE", "LLAMA_ARG_MOE_CACHE_MIB", "LLAMA_ARG_CACHE_TYPE_K",
                 "LLAMA_ARG_CACHE_TYPE_V", "LLAMA_ARG_CACHE_RAM", "LLAMA_ARG_SPEC_TYPE", "command"):
         lines.append(f"| `{key}` | " + " | ".join(f"`{setting(a, key)}`" for a in arms) + " |")
     lines += ["", "## Results", "", head, sep,
