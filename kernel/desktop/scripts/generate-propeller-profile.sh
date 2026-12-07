@@ -3,7 +3,7 @@ set -euo pipefail
 # shellcheck source=check-profile-kernel.sh
 source "$(dirname "$0")/check-profile-kernel.sh"
 
-target=${PROPELLER_DENSITY:-50}
+target=${PROPELLER_DENSITY:-100}
 plateau=${PROPELLER_PLATEAU:-2}
 max_minutes=${PROPELLER_MAX_MINUTES:-60}
 number='^[0-9]+([.][0-9]+)?$'

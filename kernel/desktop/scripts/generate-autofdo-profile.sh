@@ -3,7 +3,7 @@ set -euo pipefail
 # shellcheck source=check-profile-kernel.sh
 source "$(dirname "$0")/check-profile-kernel.sh"
 
-target=${AUTOFDO_DENSITY:-50}
+target=${AUTOFDO_DENSITY:-100}
 plateau=${AUTOFDO_PLATEAU:-2}
 max_minutes=${AUTOFDO_MAX_MINUTES:-60}
 number='^[0-9]+([.][0-9]+)?$'
