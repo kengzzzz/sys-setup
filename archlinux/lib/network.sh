@@ -6,12 +6,18 @@ render_static_network() {
     local gateway=$3
     local dns=$4
 
+    # The long room cable drops RX and the link at 2.5G (tested 2026-12-08), 1G is stable.
     cat <<EOF
 [connection]
 id=static-$interface
 type=ethernet
 interface-name=$interface
 autoconnect=true
+
+[ethernet]
+auto-negotiate=true
+duplex=full
+speed=1000
 
 [ipv4]
 method=manual

@@ -59,6 +59,11 @@ type=ethernet
 interface-name=enp14s0
 autoconnect=true
 
+[ethernet]
+auto-negotiate=true
+duplex=full
+speed=1000
+
 [ipv4]
 method=manual
 address1=192.168.0.10/24,192.168.0.1
