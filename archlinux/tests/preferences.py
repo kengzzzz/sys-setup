@@ -39,7 +39,7 @@ class PreferencesTests(unittest.TestCase):
         self.put(self.home / ".local/state/hypr/DP-1.hdr", "local state\n")
         (self.home / ".local/state/hypr/stowed.conf").symlink_to(self.repo / "hypr/.local/state/hypr/stowed.conf")
         self.put(self.home / ".config/BraveSoftware/History", "PRIVATE-BROWSER-HISTORY")
-        self.put(self.home / ".config/vesktop/Local Storage/data", "PRIVATE-SESSION")
+        self.put(self.home / ".config/discord/Local Storage/data", "PRIVATE-SESSION")
         self.put(self.home / ".local/share/keyrings/login.keyring", "PRIVATE-KEYRING")
         self.put(self.home / ".local/share/fonts/custom.ttf", b"\x00\xffbinary font\x00")
         (self.home / ".local/share/fonts/custom.ttf").chmod(0o644)

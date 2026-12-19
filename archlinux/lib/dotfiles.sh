@@ -29,7 +29,6 @@ ARCH_STOW_PACKAGES=(
     ssh
     steam
     tenant-host
-    vesktop
     zed
     zshrc
 )

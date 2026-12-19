@@ -153,7 +153,7 @@ for pkg in networkmanager hypridle brave-origin-bin lact fzf pkgfile \
         exit 1
     fi
 done
-for pkg in systemd-networkd waybar swaync rofi swayidle swaylock helium-browser-bin kolourpaint python-pywal vesktop vscodium resources mate-polkit gpu-screen-recorder-ui \
+for pkg in systemd-networkd waybar swaync rofi swayidle swaylock helium-browser-bin kolourpaint python-pywal vesktop vesktop-bin vscodium resources mate-polkit gpu-screen-recorder-ui \
     quickshell uwsm cliphist cpupower yubikey-touch-detector ttf-material-symbols-variable qt5ct wlr-randr python-dbus cava \
     cachyos-settings ananicy-cpp; do
     if printf '%s\n' "${OFFICIAL_PACKAGES[@]}" | grep -qx "$pkg"; then
@@ -179,7 +179,7 @@ for pkg in base-devel sudo cachyos-keyring cachyos-mirrorlist; do
     fi
 done
 for pkg in cmake clang rustup nasm claude-code ddcutil hyprsunset btop wine ttf-cascadia-code \
-    vesktop-bin rtkit libvirt virt-manager qemu-desktop edk2-ovmf swtpm dnsmasq; do
+    discord gst-libav rtkit libvirt virt-manager qemu-desktop edk2-ovmf swtpm dnsmasq; do
     if ! printf '%s\n' "${OFFICIAL_PACKAGES[@]}" | grep -qx "$pkg"; then
         printf 'FAIL: installed package %s should be in the repo package list\n' "$pkg" >&2
         exit 1
@@ -283,7 +283,7 @@ make_kernel_fixture "$CUSTOM_KERNEL_PACKAGES_DIR/linux-eevdf-lto-prop-nvidia-ope
     assert_eq "$tmpdir/packages" "$CUSTOM_KERNEL_PACKAGES_DIR" "package override preserved"
 )
 
-for package in docs applications swayidle swaylock xsettingsd etc usr utils gpu-screen-recorder quickshell uwsm browser gamebridge; do
+for package in docs applications swayidle swaylock xsettingsd etc usr utils gpu-screen-recorder quickshell uwsm browser gamebridge vesktop; do
     if printf '%s\n' "${ARCH_STOW_PACKAGES[@]}" | grep -qx "$package"; then
         printf 'FAIL: %s should not be in the Arch Stow allowlist\n' "$package" >&2
         exit 1
@@ -713,8 +713,8 @@ make_package_fixture() {
     add_build freerdp 3.33.1-1.3 ''
     make_package_fixture "$checkout/freerdp/dist/3.33.1-1.3/freerdp-2:3.33.1-1.3-x86_64.pkg.tar.zst" \
         freerdp 2:3.33.1-1.3 missing-dep
-    add_build egl-wayland2 1.0.2-1.4 ''
-    rm -rf "$checkout/egl-wayland2/dist"
+    add_build btop 1.4.8-1.2 ''
+    rm -rf "$checkout/btop/dist"
     for dir in "$checkout"/*/dist/*/; do
         (cd "$dir" && sha256sum -- *.pkg.tar.zst >SHA256SUMS)
     done
@@ -723,7 +723,7 @@ make_package_fixture() {
     assert_eq "aquamarine $checkout/aquamarine/dist/0.16.0-1.4
 hyprland $checkout/hyprland/dist/0.57.2-1.8
 freerdp $checkout/freerdp/dist/3.33.1-1.3" "$builds" "finished patched builds"
-    grep -q 'egl-wayland2 1.0.2-1.4 was not built' "$tmpdir/patched-warnings"
+    grep -q 'btop 1.4.8-1.2 was not built' "$tmpdir/patched-warnings"
     [[ -z $(patched_package_builds "$tmpdir/no-such-checkout" 2>/dev/null) ]]
 
     INSTALL_STATE="$tmpdir/patched-state"
@@ -800,10 +800,10 @@ freerdp 2:3.33.1-1'
     make_release hyprland 0.57.2-1.8
     make_release freerdp 3.33.1-1.3
     printf 'tampered\n' >>"$releases/freerdp-3.33.1-1.3/freerdp-3.33.1-1.3.tar"
-    make_release egl-wayland2 1.0.2-1.4
-    ln -s /etc/passwd "$tmpdir/release-src/egl-wayland2/egl-wayland2/link"
-    tar -cf "$releases/egl-wayland2-1.0.2-1.4/egl-wayland2-1.0.2-1.4.tar" -C "$tmpdir/release-src/egl-wayland2" egl-wayland2
-    (cd "$releases/egl-wayland2-1.0.2-1.4" && sha256sum egl-wayland2-1.0.2-1.4.tar >egl-wayland2-1.0.2-1.4.tar.sha256)
+    make_release btop 1.4.8-1.2
+    ln -s /etc/passwd "$tmpdir/release-src/btop/btop/link"
+    tar -cf "$releases/btop-1.4.8-1.2/btop-1.4.8-1.2.tar" -C "$tmpdir/release-src/btop" btop
+    (cd "$releases/btop-1.4.8-1.2" && sha256sum btop-1.4.8-1.2.tar >btop-1.4.8-1.2.tar.sha256)
     rm -r "$releases/hyprland-0.57.2-1.8"
 
     PATCHED_PACKAGES_RAW=https://raw.test
@@ -825,10 +825,10 @@ freerdp 2:3.33.1-1'
     dir="$tmpdir/patched-download"
     fetch_patched_packages "$dir" >/dev/null 2>"$tmpdir/fetch-warnings"
     [[ -f $dir/aquamarine/dist/0.16.0-1.4/SHA256SUMS && -f $dir/aquamarine/package.env ]]
-    [[ ! -e $dir/hyprland && ! -e $dir/freerdp && ! -e $dir/egl-wayland2 ]]
+    [[ ! -e $dir/hyprland && ! -e $dir/freerdp && ! -e $dir/btop ]]
     grep -q 'no release hyprland-0.57.2-1.8' "$tmpdir/fetch-warnings"
     grep -q 'freerdp-3.33.1-1.3.tar does not match its checksum' "$tmpdir/fetch-warnings"
-    grep -q 'egl-wayland2-1.0.2-1.4.tar holds files outside' "$tmpdir/fetch-warnings"
+    grep -q 'btop-1.4.8-1.2.tar holds files outside' "$tmpdir/fetch-warnings"
     assert_eq "aquamarine $dir/aquamarine/dist/0.16.0-1.4" "$(patched_package_builds "$dir" 2>/dev/null)" "downloaded patched builds"
 
     rm "$tmpdir/curl-urls"

@@ -27,7 +27,7 @@ OFFICIAL_PACKAGES=(
     eza fastfetch freerdp jq bc cpio ripgrep docker bubblewrap gpu-screen-recorder
     pacman-contrib zram-generator socat steam proton-cachyos-slr stow tailscale docker-compose
     paru
-    docker-buildx accountsservice python python-gobject zed nwg-look vesktop-bin pam-u2f
+    docker-buildx accountsservice python python-gobject zed nwg-look discord gst-libav pam-u2f
     networkmanager lact fwupd yubikey-manager openai-codex opencode zenity
     claude-code ddcutil btop wine clang cmake rustup nasm
     edk2-shell sbctl sbsigntools
@@ -52,7 +52,7 @@ DESKSHELL_RELEASE_URL=https://github.com/kengzzzz/deskshell/releases/latest/down
 
 PATCHED_PACKAGES_RAW=https://raw.githubusercontent.com/kengzzzz/patched-pkgs/main
 PATCHED_PACKAGES_RELEASES=https://github.com/kengzzzz/patched-pkgs/releases/download
-PATCHED_PACKAGES=(aquamarine egl-wayland2 hyprland freerdp btop)
+PATCHED_PACKAGES=(aquamarine hyprland freerdp btop)
 
 WORKLOAD_PACKAGES=(
     nvidia-container-toolkit
