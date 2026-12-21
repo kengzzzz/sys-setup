@@ -17,10 +17,10 @@ BASE_PACKAGES=(
 
 OFFICIAL_PACKAGES=(
     gnu-free-fonts noto-fonts noto-fonts-cjk noto-fonts-emoji noto-fonts-extra
-    greetd hyprland swaybg swayimg hypridle hyprsunset
+    greetd hyprland swayimg hyprsunset
     xdg-desktop-portal-hyprland xdg-desktop-portal-gtk gnome-keyring seahorse
     qt6ct papirus-icon-theme thunar mousepad gvfs tumbler kitty grim slurp satty hyprpicker
-    pipewire pipewire-pulse pipewire-jack wireplumber pavucontrol blueman brave-origin-bin mpv playerctl qalculate-gtk
+    pipewire pipewire-pulse pipewire-jack wireplumber pavucontrol blueman brave-origin-bin mpv qalculate-gtk
     nvidia-utils lib32-nvidia-utils egl-gbm libva-nvidia-driver
     zsh zsh-completions zsh-syntax-highlighting imagemagick ffmpegthumbnailer
     ttf-jetbrains-mono-nerd ttf-nerd-fonts-symbols-common ttf-ibm-plex ttf-cascadia-code fzf pkgfile

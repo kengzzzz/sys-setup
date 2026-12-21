@@ -145,7 +145,7 @@ grep -q '^# -auth      \[success=1 default=bad\]     pam_unix.so' "$tmpdir/syste
     exit 1
 }
 
-for pkg in networkmanager hypridle brave-origin-bin lact fzf pkgfile \
+for pkg in networkmanager brave-origin-bin lact fzf pkgfile \
     ripgrep fwupd yubikey-manager pipewire-jack openai-codex opencode zenity zed python-gobject \
     rsync dconf wl-clipboard xdg-utils which proton-cachyos-slr mousepad xwayland-satellite passt zram-generator; do
     if ! printf '%s\n' "${OFFICIAL_PACKAGES[@]}" | grep -qx "$pkg"; then
@@ -155,6 +155,7 @@ for pkg in networkmanager hypridle brave-origin-bin lact fzf pkgfile \
 done
 for pkg in systemd-networkd waybar swaync rofi swayidle swaylock helium-browser-bin kolourpaint python-pywal vesktop vesktop-bin vscodium resources mate-polkit gpu-screen-recorder-ui \
     quickshell uwsm cliphist cpupower yubikey-touch-detector ttf-material-symbols-variable qt5ct wlr-randr python-dbus cava \
+    hypridle swaybg playerctl \
     cachyos-settings ananicy-cpp; do
     if printf '%s\n' "${OFFICIAL_PACKAGES[@]}" | grep -qx "$pkg"; then
         printf 'FAIL: stale package %s should not be in official package list\n' "$pkg" >&2
