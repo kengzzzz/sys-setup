@@ -3,8 +3,8 @@ set -euo pipefail
 
 stage=${1:-}
 case "$stage" in
-    kernel|autofdo|propeller) ;;
-    *) echo "Usage: $0 <kernel|autofdo|propeller>" >&2; exit 2 ;;
+    kernel|autofdo) ;;
+    *) echo "Usage: $0 <kernel|autofdo>" >&2; exit 2 ;;
 esac
 [[ $# == 1 ]] || exit 2
 
@@ -70,16 +70,9 @@ expect SCHED_BORE undef
 expect SCHED_CLASS_EXT y
 expect LTO_NONE n
 expect AUTOFDO_CLANG y
-expect LTO_CLANG_FULL n
-expect LTO_CLANG_THIN y
-case "$stage" in
-    autofdo)
-        expect PROPELLER_CLANG n
-        ;;
-    kernel|propeller)
-        expect PROPELLER_CLANG y
-        ;;
-esac
+expect PROPELLER_CLANG n
+expect LTO_CLANG_FULL y
+expect LTO_CLANG_THIN n
 expect LTO_CLANG_THIN_DIST n
 if [[ $stage != kernel ]]; then
     expect DEBUG_INFO y

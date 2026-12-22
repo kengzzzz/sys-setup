@@ -29,7 +29,7 @@ RUN pacman -Syyu --noconfirm --needed \
     echo "%wheel ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/builder && \
     chmod 0440 /etc/sudoers.d/builder
 
-# Declared after the toolchain so all kernel stages share one clang (Propeller profiles depend on it).
+# Declared after the toolchain so both kernel stages share one clang.
 ARG PATCH_FILE
 
 WORKDIR /src
@@ -42,9 +42,9 @@ RUN test -n "${KERNEL_REF}" && \
     git checkout FETCH_HEAD
 
 COPY desktop/scripts/check-profile-inputs.sh /usr/local/bin/check-profile-inputs
-COPY desktop/scripts/check-profile-inputs.sh /usr/local/bin/check-profile-inputs
 COPY desktop/patches/variants/${PATCH_FILE} ${KERNEL_SOURCE_SUBDIR}/pkgbuild.patch
 COPY desktop/profiles/ ${KERNEL_SOURCE_SUBDIR}/
+COPY desktop/patches/kernel/ ${KERNEL_SOURCE_SUBDIR}/
 
 RUN cd "${KERNEL_SOURCE_SUBDIR}" && patch --batch --fuzz=0 -p1 < pkgbuild.patch && \
     bash /usr/local/bin/check-profile-inputs PKGBUILD

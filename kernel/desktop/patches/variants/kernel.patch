@@ -9,6 +9,15 @@
  
  # Clang LTO mode, only available with the "llvm" compiler - options are "none", "full" or "thin".
  # ATTENTION - one of three predefined values should be selected!
+@@ -93,7 +93,7 @@
+ # "thin: uses multiple threads, faster and uses less memory, may have a lower runtime performance than Full."
+ # "thin-dist: Similar to thin, but uses a distributed model rather than in-process: https://discourse.llvm.org/t/rfc-distributed-thinlto-build-for-kernel/85934"
+ # "none: disable LTO
+-: "${_use_llvm_lto:=thin}"
++: "${_use_llvm_lto:=full}"
+ 
+ # Use suffix -lto only when requested by the user
+ # yes - enable -lto suffix
 @@ -120,7 +120,7 @@
  # Builds the open nvidia module and package it into a own base
  # This does replace the requirement of nvidia-open-dkms
@@ -31,20 +40,6 @@
  
  # Propeller on top of AutoFDO
  # 1. Keep the AutoFDO profile and _build_debug=yes. Enable _propeller=yes.
-@@ -156,11 +156,11 @@
- #        --ld_profile=propeller_ld_profile.txt
- # 4. Set _propeller_profiles=yes to require both files, run updpkgsums and rebuild
- #    with the same AutoFDO profile. Use makepkg without -e to stage new files.
--: "${_propeller:=no}"
-+: "${_propeller:=yes}"
- 
- # auto uses a complete pair beside the PKGBUILD and trains if both are absent.
- # Use no to retrain with old files present, or yes to require both files.
--: "${_propeller_profiles:=auto}"
-+: "${_propeller_profiles:=yes}"
- 
- # ATTENTION: Do not modify after this line
- _die() { error "$@" ; exit 1; }
 @@ -175,13 +175,7 @@
      return $?
  }
@@ -56,7 +51,7 @@
 -else
 -    _pkgsuffix=cachyos
 -fi
-+_pkgsuffix=eevdf-lto-prop
++_pkgsuffix=eevdf-flto-afdo
  
  pkgbase="linux-$_pkgsuffix"
  _major=7.3
@@ -65,7 +60,15 @@
  pkgrel=1
  _srcname=cachyos-${_major}.${_minor}-${_tagrel}
 -pkgdesc='Linux EEVDF + LTO + AutoFDO Cachy Sauce Kernel by CachyOS with other patches and improvements.'
-+pkgdesc='Linux EEVDF + ThinLTO + AutoFDO + Propeller with other patches and improvements by CachyOS.'
++pkgdesc='Linux EEVDF + full LTO + AutoFDO with other patches and improvements by CachyOS.'
  _kernver="$pkgver-$pkgrel"
  _kernuname="${pkgver}-${_pkgsuffix}"
  arch=('x86_64')
+@@ -230,6 +224,7 @@
+ source=(
+     "https://github.com/CachyOS/linux/releases/download/${_srcname}/${_srcname}.tar.gz"{,.asc}
+     "config"
++    "autofdo-full-lto.patch"
+ )
+ validpgpkeys=(
+   E18447AC260021D31F3FF6C4C8A2A4774B8B63C4  # Eric Naim <dnaim@cachyos.org>

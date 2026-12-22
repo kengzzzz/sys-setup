@@ -4,14 +4,14 @@ exec </dev/null
 
 stage=${1:-}
 case "$stage" in
-    kernel|autofdo|propeller) ;;
-    *) echo "Usage: $0 <kernel|autofdo|propeller> [--config-only]" >&2; exit 2 ;;
+    kernel|autofdo) ;;
+    *) echo "Usage: $0 <kernel|autofdo> [--config-only]" >&2; exit 2 ;;
 esac
 config_only=no
 if [[ $# == 2 && $2 == --config-only ]]; then
     config_only=yes
 elif [[ $# != 1 ]]; then
-    echo "Usage: $0 <kernel|autofdo|propeller> [--config-only]" >&2
+    echo "Usage: $0 <kernel|autofdo> [--config-only]" >&2
     exit 2
 fi
 
@@ -61,6 +61,11 @@ for package in "${expected[@]}"; do
 done
 makepkg -e -s --noconfirm --skippgpcheck
 cmp "$tree/.config" /build/resolved.config
+link_flags=(--mllvm=-enable-fs-discriminator=true)
+[[ $stage == autofdo ]] || link_flags+=(--lto-sample-profile=)
+for flag in "${link_flags[@]}"; do
+    grep -qF -- "$flag" "$tree/.vmlinux.o.cmd" || { echo "Stage $stage: the vmlinux.o link lacks $flag" >&2; exit 1; }
+done
 packages=("$PKGDEST"/*.pkg.tar.zst)
 ((${#packages[@]} > 0)) || { echo 'Build produced no packages' >&2; exit 1; }
 for package in "${packages[@]}"; do

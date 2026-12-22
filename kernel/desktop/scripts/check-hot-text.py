@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 import argparse
 import subprocess
+import sys
 from pathlib import Path
 
 here = Path(__file__).resolve().parent
 
 parser = argparse.ArgumentParser(
-    description="Check the final kernel's hot text against the Propeller ld profile.")
+    description="Print the final kernel's hot text size and .cold symbol count.")
 parser.add_argument("--headers", help="headers package (default: the one in out/kernel)")
-parser.add_argument("--ld-profile", default=here.parent / "profiles/propeller_ld_profile.txt")
 args = parser.parse_args()
 
 if args.headers is None:
@@ -25,20 +25,9 @@ addresses = {}
 cold = 0
 for line in system_map.splitlines():
     address, _, name = line.split()[:3]
-    addresses.setdefault(name, []).append(int(address, 16))
+    addresses[name] = int(address, 16)
     cold += name.endswith(".cold")
-start, end = addresses["__hot_text_start"][0], addresses["__hot_text_end"][0]
-
-
-def hot(name):
-    inside = [a for a in addresses.get(name, ()) if start <= a < end]
-    return min(inside) if inside else None
-
-
-ld = [s for s in Path(args.ld_profile).read_text().split() if not s.startswith("#")]
-placed = [(n, a) for n in ld if (a := hot(n)) is not None]
-inversions = [(p, n) for (p, pa), (n, a) in zip(placed, placed[1:]) if a < pa]
-print(f"hot text {(end - start) / 2**20:.2f} MiB, {len(placed)} of {len(ld)} ld profile symbols inside, "
-      f"{cold} .cold symbols, {len(inversions)} order inversions")
-for p, n in inversions[:10]:
-    print(f"  {p} after {n}")
+size = addresses["__hot_text_end"] - addresses["__hot_text_start"]
+print(f"hot text {size / 2**20:.2f} MiB, {cold} .cold symbols")
+if not size or not cold:
+    sys.exit("The AutoFDO profile was not applied.")
