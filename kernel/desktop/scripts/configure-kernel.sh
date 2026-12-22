@@ -34,6 +34,20 @@ disable=(
     DRM_MGAG200 DRM_NOUVEAU DRM_RADEON DRM_XE
     WARN_CONTEXT_ANALYSIS
 )
+if [[ $stage == kernel ]]; then
+    disable+=(
+        ATH5K ATH6KL ATH9K ATH9K_HTC ATH10K ATH11K AR5523 CARL9170 WCN36XX WIL6210
+        MEDIA_ANALOG_TV_SUPPORT MEDIA_DIGITAL_TV_SUPPORT MEDIA_PCI_SUPPORT
+        MEDIA_PLATFORM_SUPPORT MEDIA_RADIO_SUPPORT MEDIA_TEST_SUPPORT VIDEO_CAMERA_SENSOR
+        ATM CAN DRM_ACCEL FIREWIRE FUSION IEEE802154 IIO INFINIBAND MEMSTICK MTD
+        NET_DSA NFC PCMCIA SND_SOC STAGING
+    )
+    # SCSI drivers select the Broadcom and Chelsio vendor options.
+    mapfile -t vendors < <(sed -nE 's/^CONFIG_((NET|WLAN)_VENDOR_[A-Z0-9_]+)=y$/\1/p' .config |
+        grep -vxE 'NET_VENDOR_(BROADCOM|CHELSIO|REALTEK)|WLAN_VENDOR_ATH')
+    ((${#vendors[@]} > 0)) || { echo "Stage $stage: found no network vendor options; review Kconfig." >&2; exit 1; }
+    disable+=("${vendors[@]}")
+fi
 for symbol in "${disable[@]}" IOSF_MBI DEFAULT_HOSTNAME; do
     if [[ $(scripts/config --state "$symbol") == undef ]]; then
         echo "Stage $stage: CONFIG_$symbol expected present for modification, actual undef; review Kconfig." >&2
@@ -47,7 +61,7 @@ scripts/config --module IOSF_MBI --set-str DEFAULT_HOSTNAME ""
 
 make olddefconfig
 for symbol in "${disable[@]}"; do
-    expect "$symbol" n
+    [[ $(scripts/config --state "$symbol") == undef ]] || expect "$symbol" n
 done
 expect IOSF_MBI m
 expect DEFAULT_HOSTNAME ''
@@ -55,7 +69,8 @@ expect DEFAULT_HOSTNAME ''
 keep=(DRM DRM_KMS_HELPER DRM_SIMPLEDRM DRM_TTM DRM_TTM_HELPER
       DRM_DISPLAY_HELPER DRM_DISPLAY_HDCP_HELPER
       KVM_AMD SND_HDA_INTEL SND_USB_AUDIO
-      R8169 NVME_CORE USB_XHCI_HCD USB4 XFS_FS BTRFS_FS)
+      R8169 ATH12K BT_HCIBTUSB_QCOM USB_VIDEO_CLASS V4L2_LOOPBACK
+      NVME_CORE USB_XHCI_HCD USB4 XFS_FS BTRFS_FS)
 for symbol in "${keep[@]}"; do
     previous=$(scripts/config --file "$before" --state "$symbol")
     current=$(scripts/config --state "$symbol")

@@ -40,7 +40,7 @@
  
  # Propeller on top of AutoFDO
  # 1. Keep the AutoFDO profile and _build_debug=yes. Enable _propeller=yes.
-@@ -175,13 +175,7 @@
+@@ -170,13 +170,7 @@
      return $?
  }
  
@@ -54,8 +54,8 @@
 +_pkgsuffix=eevdf-flto-afdo
  
  pkgbase="linux-$_pkgsuffix"
- _major=7.3
-@@ -192,7 +186,7 @@
+ _major=7.4
+@@ -187,7 +181,7 @@
  _tagrel=1
  pkgrel=1
  _srcname=cachyos-${_major}.${_minor}-${_tagrel}
@@ -64,7 +64,7 @@
  _kernver="$pkgver-$pkgrel"
  _kernuname="${pkgver}-${_pkgsuffix}"
  arch=('x86_64')
-@@ -230,6 +224,7 @@
+@@ -225,6 +219,7 @@
  source=(
      "https://github.com/CachyOS/linux/releases/download/${_srcname}/${_srcname}.tar.gz"{,.asc}
      "config"
