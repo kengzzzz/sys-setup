@@ -1,6 +1,6 @@
 # Desktop kernel
 
-EEVDF with full LTO and AutoFDO, for my Ryzen and NVIDIA desktop.
+BORE with full LTO and AutoFDO, for my Ryzen and NVIDIA desktop.
 
 ## Build
 
@@ -16,8 +16,8 @@ update, check whether `kernel.afdo` needs a new collection. See [profiling](docs
 ## Install
 
 ```sh
-sudo pacman -U ./out/kernel/linux-eevdf-flto-afdo-[0-9]*-x86_64.pkg.tar.zst \
-  ./out/kernel/linux-eevdf-flto-afdo-nvidia-open-[0-9]*-x86_64.pkg.tar.zst
+sudo pacman -U ./out/kernel/linux-bore-flto-afdo-[0-9]*-x86_64.pkg.tar.zst \
+  ./out/kernel/linux-bore-flto-afdo-nvidia-open-[0-9]*-x86_64.pkg.tar.zst
 ```
 
 Keep one version in `out/kernel/` so the globs match one file. Keep a fallback kernel.

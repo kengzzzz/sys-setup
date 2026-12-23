@@ -9,7 +9,7 @@ BENCH_LABEL=cachyos-lts docker compose run --rm benchmark
 Then boot the kernel under test:
 
 ```sh
-BENCH_LABEL=eevdf-flto-afdo BENCH_BASELINE_LABEL=cachyos-lts docker compose run --rm benchmark
+BENCH_LABEL=bore-flto-afdo BENCH_BASELINE_LABEL=cachyos-lts docker compose run --rm benchmark
 ```
 
 Reports go to `results/`, the newest also to `results/latest.md`. `BENCH_PROFILE` is

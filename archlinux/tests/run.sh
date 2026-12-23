@@ -76,7 +76,7 @@ assert_eq "$expected_network" "$(render_static_network enp14s0 192.168.0.10/24 1
 expected_cmdline='root=PARTUUID=abc-123 rw nvidia-drm.modeset=1 nvidia-drm.fbdev=1 quiet loglevel=3 systemd.show_status=false video=DP-3:3440x1440@240 fbcon=nodefer libahci.ignore_sss=1 usbcore.quirks=048d:5711:i amd_iommu_intr=legacy ahci.mask_port_map=0x80000000 driver_async_probe=xhci-pci-prom21'
 ROOT_FS=xfs
 assert_eq "$expected_cmdline" "$(kernel_cmdline abc-123)" "kernel command line"
-[[ $(PRIMARY_KERNEL=linux-eevdf-flto-afdo render_limine_defaults abc-123) != *SNAPPER* ]] || {
+[[ $(PRIMARY_KERNEL=linux-bore-flto-afdo render_limine_defaults abc-123) != *SNAPPER* ]] || {
     printf 'FAIL: XFS installs have no snapshot boot entries\n' >&2
     exit 1
 }
@@ -95,13 +95,13 @@ UEFI_BOOT_ORDER=first
 ENABLE_LIMINE_FALLBACK=yes
 FIND_BOOTLOADERS=no
 KERNEL_CMDLINE[default]=root=PARTUUID=abc-123 rw rootflags=subvol=@,compress=zstd:3,discard=async nvidia-drm.modeset=1 nvidia-drm.fbdev=1 quiet loglevel=3 systemd.show_status=false video=DP-3:3440x1440@240 fbcon=nodefer libahci.ignore_sss=1 usbcore.quirks=048d:5711:i amd_iommu_intr=legacy ahci.mask_port_map=0x80000000 driver_async_probe=xhci-pci-prom21
-BOOT_ORDER="linux-eevdf-flto-afdo, *, *fallback, Snapshots"
+BOOT_ORDER="linux-bore-flto-afdo, *, *fallback, Snapshots"
 
 SNAPPER_CONFIG_NAME="root"
 ROOT_SUBVOLUME_PATH="/@"
 ROOT_SNAPSHOTS_PATH="/@snapshots"
 EXCLUDE_SNAPSHOT_TYPES="post"'
-assert_eq "$expected_limine" "$(PRIMARY_KERNEL=linux-eevdf-flto-afdo render_limine_defaults abc-123)" "Limine defaults rendering"
+assert_eq "$expected_limine" "$(PRIMARY_KERNEL=linux-bore-flto-afdo render_limine_defaults abc-123)" "Limine defaults rendering"
 assert_eq $'btrfs-progs\nsnapper\nsnap-pac\nrsync\ne2fsprogs' "$(filesystem_packages)" "Btrfs recovery packages"
 ROOT_FS=xfs
 assert_eq xfsprogs "$(filesystem_packages)" "XFS filesystem package"
@@ -207,7 +207,7 @@ if ! printf '%s\n' "${OFFICIAL_PACKAGES[@]}" | grep -qx 'paru'; then
     exit 1
 fi
 
-PRIMARY_KERNEL=linux-eevdf-flto-afdo
+PRIMARY_KERNEL=linux-bore-flto-afdo
 make_kernel_fixture() {
     local output=$1 name=$2 version=$3
     mkdir -p "$tmpdir/metadata"
@@ -215,13 +215,13 @@ make_kernel_fixture() {
     tar --zstd -cf "$output" -C "$tmpdir/metadata" .PKGINFO
 }
 mkdir -p "$tmpdir/kernel-only" "$tmpdir/nvidia-only" "$tmpdir/packages"
-make_kernel_fixture "$tmpdir/kernel-only/linux-eevdf-flto-afdo-1-1-x86_64.pkg.tar.zst" "$PRIMARY_KERNEL" 1-1
+make_kernel_fixture "$tmpdir/kernel-only/linux-bore-flto-afdo-1-1-x86_64.pkg.tar.zst" "$PRIMARY_KERNEL" 1-1
 CUSTOM_KERNEL_PACKAGES_DIR="$tmpdir/kernel-only"
 if (validate_custom_kernel_packages) >/dev/null 2>&1; then
     printf 'FAIL: custom kernel validation accepted a missing NVIDIA package\n' >&2
     exit 1
 fi
-make_kernel_fixture "$tmpdir/nvidia-only/linux-eevdf-flto-afdo-nvidia-open-1-1-x86_64.pkg.tar.zst" "${PRIMARY_KERNEL}-nvidia-open" 1-1
+make_kernel_fixture "$tmpdir/nvidia-only/linux-bore-flto-afdo-nvidia-open-1-1-x86_64.pkg.tar.zst" "${PRIMARY_KERNEL}-nvidia-open" 1-1
 CUSTOM_KERNEL_PACKAGES_DIR="$tmpdir/nvidia-only"
 if (validate_custom_kernel_packages) >/dev/null 2>&1; then
     printf 'FAIL: custom kernel validation accepted a missing kernel package\n' >&2
@@ -230,8 +230,8 @@ fi
 
 CUSTOM_KERNEL_PACKAGES_DIR="$tmpdir/packages"
 cp "$tmpdir/kernel-only/"*.pkg.tar.zst "$tmpdir/nvidia-only/"*.pkg.tar.zst "$CUSTOM_KERNEL_PACKAGES_DIR/"
-touch "$CUSTOM_KERNEL_PACKAGES_DIR/linux-eevdf-flto-afdo-headers-1-1-x86_64.pkg.tar.zst" \
-    "$CUSTOM_KERNEL_PACKAGES_DIR/linux-eevdf-flto-afdo-dbg-1-1-x86_64.pkg.tar.zst"
+touch "$CUSTOM_KERNEL_PACKAGES_DIR/linux-bore-flto-afdo-headers-1-1-x86_64.pkg.tar.zst" \
+    "$CUSTOM_KERNEL_PACKAGES_DIR/linux-bore-flto-afdo-dbg-1-1-x86_64.pkg.tar.zst"
 validate_custom_kernel_packages
 assert_eq "2" "${#CUSTOM_KERNEL_PACKAGES[@]}" "kernel package glob excludes headers and dbg"
 if printf '%s\n' "${CUSTOM_KERNEL_PACKAGES[@]}" | grep -q -- '-headers-\|-dbg-'; then
@@ -239,30 +239,30 @@ if printf '%s\n' "${CUSTOM_KERNEL_PACKAGES[@]}" | grep -q -- '-headers-\|-dbg-';
     exit 1
 fi
 
-touch "$CUSTOM_KERNEL_PACKAGES_DIR/linux-eevdf-flto-afdo-2-1-x86_64.pkg.tar.zst"
+touch "$CUSTOM_KERNEL_PACKAGES_DIR/linux-bore-flto-afdo-2-1-x86_64.pkg.tar.zst"
 if (validate_custom_kernel_packages) >/dev/null 2>&1; then
     printf 'FAIL: custom kernel validation accepted multiple kernel versions\n' >&2
     exit 1
 fi
-rm "$CUSTOM_KERNEL_PACKAGES_DIR/linux-eevdf-flto-afdo-2-1-x86_64.pkg.tar.zst"
-touch "$CUSTOM_KERNEL_PACKAGES_DIR/linux-eevdf-flto-afdo-nvidia-open-2-1-x86_64.pkg.tar.zst"
+rm "$CUSTOM_KERNEL_PACKAGES_DIR/linux-bore-flto-afdo-2-1-x86_64.pkg.tar.zst"
+touch "$CUSTOM_KERNEL_PACKAGES_DIR/linux-bore-flto-afdo-nvidia-open-2-1-x86_64.pkg.tar.zst"
 if (validate_custom_kernel_packages) >/dev/null 2>&1; then
     printf 'FAIL: custom kernel validation accepted multiple NVIDIA versions\n' >&2
     exit 1
 fi
-rm "$CUSTOM_KERNEL_PACKAGES_DIR/linux-eevdf-flto-afdo-nvidia-open-2-1-x86_64.pkg.tar.zst"
-make_kernel_fixture "$CUSTOM_KERNEL_PACKAGES_DIR/linux-eevdf-flto-afdo-nvidia-open-1-1-x86_64.pkg.tar.zst" "${PRIMARY_KERNEL}-nvidia-open" 2-1
+rm "$CUSTOM_KERNEL_PACKAGES_DIR/linux-bore-flto-afdo-nvidia-open-2-1-x86_64.pkg.tar.zst"
+make_kernel_fixture "$CUSTOM_KERNEL_PACKAGES_DIR/linux-bore-flto-afdo-nvidia-open-1-1-x86_64.pkg.tar.zst" "${PRIMARY_KERNEL}-nvidia-open" 2-1
 if (validate_custom_kernel_packages) >/dev/null 2>&1; then
     printf 'FAIL: custom kernel validation accepted mismatched package metadata versions\n' >&2
     exit 1
 fi
-make_kernel_fixture "$CUSTOM_KERNEL_PACKAGES_DIR/linux-eevdf-flto-afdo-nvidia-open-1-1-x86_64.pkg.tar.zst" "${PRIMARY_KERNEL}-nvidia-open" 1-1
-printf 'invalid archive' >"$CUSTOM_KERNEL_PACKAGES_DIR/linux-eevdf-flto-afdo-nvidia-open-1-1-x86_64.pkg.tar.zst"
+make_kernel_fixture "$CUSTOM_KERNEL_PACKAGES_DIR/linux-bore-flto-afdo-nvidia-open-1-1-x86_64.pkg.tar.zst" "${PRIMARY_KERNEL}-nvidia-open" 1-1
+printf 'invalid archive' >"$CUSTOM_KERNEL_PACKAGES_DIR/linux-bore-flto-afdo-nvidia-open-1-1-x86_64.pkg.tar.zst"
 if (validate_custom_kernel_packages) >/dev/null 2>&1; then
     printf 'FAIL: custom kernel validation accepted a corrupt archive\n' >&2
     exit 1
 fi
-make_kernel_fixture "$CUSTOM_KERNEL_PACKAGES_DIR/linux-eevdf-flto-afdo-nvidia-open-1-1-x86_64.pkg.tar.zst" "${PRIMARY_KERNEL}-nvidia-open" 1-1
+make_kernel_fixture "$CUSTOM_KERNEL_PACKAGES_DIR/linux-bore-flto-afdo-nvidia-open-1-1-x86_64.pkg.tar.zst" "${PRIMARY_KERNEL}-nvidia-open" 1-1
 
 (
     # shellcheck source=../lib/config.sh
@@ -270,7 +270,7 @@ make_kernel_fixture "$CUSTOM_KERNEL_PACKAGES_DIR/linux-eevdf-flto-afdo-nvidia-op
     unset CUSTOM_KERNEL_DIR CUSTOM_KERNEL_PACKAGES_DIR
     set_default_config
     assert_eq kernel/desktop "$CUSTOM_KERNEL_DIR" "desktop workspace default"
-    assert_eq linux-eevdf-flto-afdo "$PRIMARY_KERNEL" "package name remains descriptive"
+    assert_eq linux-bore-flto-afdo "$PRIMARY_KERNEL" "package name remains descriptive"
     SCRIPT_DIR="$ROOT_DIR"
     retry() { printf '%s\n' "$*" >> "$tmpdir/build-commands"; }
     build_custom_kernel_packages >/dev/null
@@ -596,11 +596,11 @@ EOF
 )
 
 (
-    PRIMARY_KERNEL=linux-eevdf-flto-afdo
+    PRIMARY_KERNEL=linux-bore-flto-afdo
     cache="$tmpdir/kernel-cache"
     mkdir -p "$cache"
-    cp "$tmpdir/packages/linux-eevdf-flto-afdo-1-1-x86_64.pkg.tar.zst" \
-        "$tmpdir/packages/linux-eevdf-flto-afdo-nvidia-open-1-1-x86_64.pkg.tar.zst" "$cache/"
+    cp "$tmpdir/packages/linux-bore-flto-afdo-1-1-x86_64.pkg.tar.zst" \
+        "$tmpdir/packages/linux-bore-flto-afdo-nvidia-open-1-1-x86_64.pkg.tar.zst" "$cache/"
     kernel_build_inputs() { printf 'same sources\n'; }
     build_custom_kernel_packages() { touch "$tmpdir/kernel-rebuilt"; }
     printf 'same sources\n' >"$cache/inputs"
