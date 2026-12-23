@@ -65,7 +65,6 @@ enable_target_user_services() {
         "$keyboard_wants" \
         "$broadcast_wants"
     link_user_unit "$user_home" ssh-agent.socket sockets.target
-    link_user_unit "$user_home" hypr-kblayoutd.service graphical-session.target
     link_user_unit "$user_home" hyprsunset.service graphical-session.target
     link_user_unit "$user_home" deskshell.service graphical-session.target
     link_user_unit "$user_home" deskshell-idle.service graphical-session.target
@@ -73,7 +72,7 @@ enable_target_user_services() {
     link_user_unit "$user_home" broadcast-linux.service default.target
     link_user_unit "$user_home" deskshell-gpg.service default.target
     chown -h "$INSTALL_USER:$group" "$ssh_wants/ssh-agent.socket" \
-        "$keyboard_wants/hypr-kblayoutd.service" "$broadcast_wants/broadcast-linux.service"
+        "$broadcast_wants/broadcast-linux.service"
     chown -h "$INSTALL_USER:$group" "$keyboard_wants/hyprsunset.service" "$keyboard_wants/deskshell.service" \
         "$keyboard_wants/deskshell-idle.service" "$keyboard_wants/deskshell-wallpaper.service" \
         "$broadcast_wants/deskshell-gpg.service"

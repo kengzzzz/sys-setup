@@ -17,7 +17,6 @@ ARCH_STOW_PACKAGES=(
     gtk-3.0
     gtk-4.0
     hypr
-    hypr-kblayoutd
     icons
     kitty
     mpv
@@ -172,9 +171,10 @@ stow_dotfiles() {
             rm -f ~/.zshrc
         fi
         # keep stow folding at icons/default and systemd/user so app-installed icon dirs,
-        # enable links and the cargo registry stay out of the repo
-        mkdir -p ~/.local/bin ~/.local/share/icons ~/.config/qalculate ~/.config/opencode ~/.config/systemd/user \
-            ~/.cargo
+        # enable links and the cargo registry stay out of the repo.
+        # systemd ignores a drop-in folder that is itself a link.
+        mkdir -p ~/.local/bin ~/.local/share/icons ~/.config/qalculate ~/.config/opencode \
+            ~/.config/systemd/user/{broadcast-linux,deskshell}.service.d ~/.cargo
         install -d -m 700 ~/.gnupg
         stow -n -v "$@"
         stow -R -v "$@"
@@ -285,6 +285,9 @@ install_dotfiles_system_files() {
     fi
     if [[ -x $dot_dir/etc/initcpio/install.sh ]]; then
         "$dot_dir/etc/initcpio/install.sh"
+    fi
+    if [[ -x $dot_dir/etc/isolation/install.sh ]]; then
+        "$dot_dir/etc/isolation/install.sh"
     fi
     mkdir -p /usr/share/wayland-sessions /usr/local/bin
     cp -r "$dot_dir/usr/share/wayland-sessions/." /usr/share/wayland-sessions/

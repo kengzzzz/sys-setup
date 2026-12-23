@@ -284,13 +284,13 @@ make_kernel_fixture "$CUSTOM_KERNEL_PACKAGES_DIR/linux-bore-flto-afdo-nvidia-ope
     assert_eq "$tmpdir/packages" "$CUSTOM_KERNEL_PACKAGES_DIR" "package override preserved"
 )
 
-for package in docs applications swayidle swaylock xsettingsd etc usr utils gpu-screen-recorder quickshell uwsm browser gamebridge vesktop; do
+for package in docs applications swayidle swaylock xsettingsd etc usr utils gpu-screen-recorder quickshell uwsm browser gamebridge vesktop hypr-kblayoutd; do
     if printf '%s\n' "${ARCH_STOW_PACKAGES[@]}" | grep -qx "$package"; then
         printf 'FAIL: %s should not be in the Arch Stow allowlist\n' "$package" >&2
         exit 1
     fi
 done
-for package in hypr zshrc broadcast-linux cargo claude hypr-kblayoutd qalculate zed mpv opencode tenant-host btop deskshell environment; do
+for package in hypr zshrc broadcast-linux cargo claude qalculate zed mpv opencode tenant-host btop deskshell environment; do
     if ! printf '%s\n' "${ARCH_STOW_PACKAGES[@]}" | grep -qx "$package"; then
         printf 'FAIL: %s should be in the Arch Stow allowlist\n' "$package" >&2
         exit 1
@@ -298,15 +298,15 @@ for package in hypr zshrc broadcast-linux cargo claude hypr-kblayoutd qalculate 
 done
 
 mkdir -p "$tmpdir/user-units" "$tmpdir/home"
-touch "$tmpdir/user-units/ssh-agent.socket" "$tmpdir/user-units/hypr-kblayoutd.service"
+touch "$tmpdir/user-units/ssh-agent.socket" "$tmpdir/user-units/deskshell.service"
 link_user_unit "$tmpdir/home" ssh-agent.socket sockets.target "$tmpdir/user-units"
-link_user_unit "$tmpdir/home" hypr-kblayoutd.service graphical-session.target "$tmpdir/user-units"
+link_user_unit "$tmpdir/home" deskshell.service graphical-session.target "$tmpdir/user-units"
 assert_eq "$tmpdir/user-units/ssh-agent.socket" \
     "$(readlink "$tmpdir/home/.config/systemd/user/sockets.target.wants/ssh-agent.socket")" \
     "ssh-agent socket enablement"
-assert_eq "$tmpdir/user-units/hypr-kblayoutd.service" \
-    "$(readlink "$tmpdir/home/.config/systemd/user/graphical-session.target.wants/hypr-kblayoutd.service")" \
-    "keyboard layout service enablement"
+assert_eq "$tmpdir/user-units/deskshell.service" \
+    "$(readlink "$tmpdir/home/.config/systemd/user/graphical-session.target.wants/deskshell.service")" \
+    "deskshell service enablement"
 if printf '%s\n' "${SYSTEM_SERVICES[@]}" | grep -qx 'systemd-networkd.service'; then
     printf 'FAIL: systemd-networkd should not be enabled\n' >&2
     exit 1

@@ -37,7 +37,7 @@ OFFICIAL_PACKAGES=(
 )
 
 AUR_PACKAGES=(
-    tokyonight-gtk-theme-git hypr-kblayoutd-bin catppuccin-cursors-mocha
+    tokyonight-gtk-theme-git catppuccin-cursors-mocha
     broadcast-linux-bin tiny-poe2smoother-bin
 )
 
