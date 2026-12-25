@@ -80,7 +80,7 @@ enable_target_user_services() {
     [[ -e $dotfile_units/tenant-wayland.service ]] || return 0
     local pipewire_wants="$dotfile_units/pipewire.service.wants" unit
     install -d -o "$INSTALL_USER" -g "$group" "$pipewire_wants"
-    for unit in tenant-wayland.service tenant-notify.service tenant-tray.service; do
+    for unit in tenant-wayland.service tenant-notify.service tenant-tray.service tenant-presence.service; do
         link_user_unit "$user_home" "$unit" graphical-session.target "$dotfile_units"
         chown -h "$INSTALL_USER:$group" "$keyboard_wants/$unit"
     done

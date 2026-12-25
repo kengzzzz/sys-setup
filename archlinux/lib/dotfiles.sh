@@ -172,10 +172,12 @@ stow_dotfiles() {
         fi
         # keep stow folding at icons/default and systemd/user so app-installed icon dirs,
         # enable links and the cargo registry stay out of the repo.
-        # systemd ignores a drop-in folder that is itself a link.
         mkdir -p ~/.local/bin ~/.local/share/icons ~/.config/qalculate ~/.config/opencode \
-            ~/.config/systemd/user/{broadcast-linux,deskshell}.service.d ~/.cargo
+            ~/.config/systemd/user ~/.cargo
         install -d -m 700 ~/.gnupg
+        # systemd ignores a drop-in folder that is itself a link.
+        find "$@" -type d -path "*/.config/systemd/user/*.d" -print0 \
+            | while IFS= read -r -d "" dir; do mkdir -p ~/"${dir#*/}"; done
         stow -n -v "$@"
         stow -R -v "$@"
         # Extra plain preferences use file links so newly generated files stay

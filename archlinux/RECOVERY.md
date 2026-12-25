@@ -106,8 +106,16 @@ The failure menu retries the step. Running the installer again reuses what
 
 ## Login screen
 
-The greeter only takes a YubiKey PIN. If it fails, press Enter to retry, or press
-Ctrl+Alt+F2 for a text login. Logs: `journalctl -b -t deskshell-greeter`.
+After a boot the desktop starts locked, and the lock is the login screen. After a logout
+the greeter is. Both only take a YubiKey PIN. If it fails, press Enter to retry, or press
+Ctrl+Alt+F2 for a text login. Logs: `journalctl -b -t deskshell-session -t deskshell-lock
+-t deskshell-greeter`.
+
+To always start at the greeter, remove the first session and reboot:
+
+```sh
+sudo sed -i '/^\[initial_session\]/,$d' /etc/greetd/config.toml
+```
 
 ## Locked out
 
