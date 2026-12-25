@@ -70,20 +70,19 @@
  pkgbase="linux-$_pkgsuffix"
  _major=7.4
 @@ -187,7 +181,7 @@
- _tagrel=1
- pkgrel=1
+ _tagrel=3
+ pkgrel=3
  _srcname=cachyos-${_major}.${_minor}-${_tagrel}
 -pkgdesc='Linux EEVDF + LTO + AutoFDO Cachy Sauce Kernel by CachyOS with other patches and improvements.'
 +pkgdesc='Linux BORE + full LTO + AutoFDO with other patches and improvements by CachyOS.'
  _kernver="$pkgver-$pkgrel"
  _kernuname="${pkgver}-${_pkgsuffix}"
  arch=('x86_64')
-@@ -225,6 +219,8 @@
+@@ -225,6 +219,7 @@
  source=(
      "https://github.com/CachyOS/linux/releases/download/${_srcname}/${_srcname}.tar.gz"{,.asc}
      "config"
 +    "autofdo-full-lto.patch"
-+    "newidle-no-push.patch"
  )
  validpgpkeys=(
    E18447AC260021D31F3FF6C4C8A2A4774B8B63C4  # Eric Naim <dnaim@cachyos.org>
